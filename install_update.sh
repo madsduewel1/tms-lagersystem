@@ -13,6 +13,7 @@ SERVER_NAME="${SERVER_NAME:-projects.schnikdu.internal}"
 SSL_CERT_FILE="${SSL_CERT_FILE:-/etc/ssl/certs/dev-hub-self.crt}"
 SSL_KEY_FILE="${SSL_KEY_FILE:-/etc/ssl/private/dev-hub-self.key}"
 VHOST_FILE="${VHOST_FILE:-/etc/apache2/sites-available/lagersystem.conf}"
+LEGACY_VHOST="${LEGACY_VHOST:-/etc/apache2/sites-available/lagersystem-ssl.conf}"
 BIND_ADDR="${BIND_ADDR:-127.0.0.1:5014}"
 WORKERS="${WORKERS:-2}"
 
@@ -104,6 +105,42 @@ copy_tree() {
         --exclude='*.pyc' --exclude='./system_backups' \
         -cf - -C "$src" . | tar -xf - -C "$dst"
   fi
+}
+
+strip_legacy_projects_vhost() {
+  [[ -f "$LEGACY_VHOST" ]] || return 0
+  python3 - "$LEGACY_VHOST" "$SERVER_NAME" <<'PY'
+import os, re, sys, tempfile
+path, server = sys.argv[1:3]
+with open(path, encoding='utf-8') as handle:
+    text = handle.read()
+pattern = re.compile(
+    r'\n?<VirtualHost \*:443>\s*\n(?:(?!</VirtualHost>).)*?ServerName\s+' + re.escape(server) +
+    r'\s*\n(?:(?!</VirtualHost>).)*?</VirtualHost>\s*\n?',
+    re.S,
+)
+new_text = pattern.sub('\n', text)
+if new_text == text:
+    raise SystemExit(0)
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix='.lagersystem-vhost.', text=True)
+with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+    handle.write(new_text)
+os.chmod(tmp, 0o644)
+os.replace(tmp, path)
+PY
+}
+
+normalize_apache_sites() {
+  for site in lagersystem lagersystem-ssl; do
+    local available="/etc/apache2/sites-available/${site}.conf"
+    local enabled="/etc/apache2/sites-enabled/${site}.conf"
+    [[ -f "$available" ]] || continue
+    if [[ -e "$enabled" && ! -L "$enabled" ]]; then
+      cp -a "$enabled" "${enabled}.bak.$(date +%s)" || true
+      rm -f "$enabled"
+    fi
+    [[ -e "$enabled" ]] || ln -s "../sites-available/${site}.conf" "$enabled"
+  done
 }
 
 if [[ $DO_APT -eq 1 ]]; then
@@ -272,6 +309,7 @@ if [[ ! -f "$SSL_CERT_FILE" || ! -f "$SSL_KEY_FILE" ]]; then
 fi
 
 [[ -f "$VHOST_FILE" ]] && cp -a "$VHOST_FILE" "${VHOST_FILE}.bak.$(date +%s)" || true
+strip_legacy_projects_vhost
 cat > "$VHOST_FILE" <<EOF
 <VirtualHost *:80>
     ServerName ${SERVER_NAME}
@@ -288,6 +326,7 @@ cat > "$VHOST_FILE" <<EOF
     Header always set Strict-Transport-Security "max-age=63072000; preload"
 
     ProxyPreserveHost On
+    RedirectMatch 302 ^/favicon\.ico$ ${BASE_PATH}/static/favicon.svg
     RedirectMatch 301 ^${BASE_PATH}\$ ${BASE_PATH}/
     ProxyPass ${BASE_PATH}/ http://${BIND_ADDR}${BASE_PATH}/
     ProxyPassReverse ${BASE_PATH}/ http://${BIND_ADDR}${BASE_PATH}/
@@ -296,6 +335,7 @@ cat > "$VHOST_FILE" <<EOF
     CustomLog \${APACHE_LOG_DIR}/lagersystem-access.log combined
 </VirtualHost>
 EOF
+normalize_apache_sites
 a2ensite lagersystem >/dev/null
 apachectl configtest
 systemctl reload apache2
