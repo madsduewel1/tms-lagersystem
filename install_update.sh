@@ -97,12 +97,12 @@ copy_tree() {
   mkdir -p "$dst"
   if command -v rsync >/dev/null; then
     rsync -a --delete \
-      --exclude='.git' --exclude='.venv' --exclude='__pycache__' \
-      --exclude='*.pyc' --exclude='system_backups' \
+      --exclude='.git' --exclude='.venv' --exclude='venv' --exclude='__pycache__' \
+      --exclude='*.pyc' --exclude='system_backups' --exclude='node_modules' \
       "$src/" "$dst/"
   else
-    tar --exclude='./.git' --exclude='./.venv' --exclude='*/__pycache__' \
-        --exclude='*.pyc' --exclude='./system_backups' \
+    tar --exclude='./.git' --exclude='./.venv' --exclude='./venv' --exclude='*/__pycache__' \
+        --exclude='*.pyc' --exclude='./system_backups' --exclude='./node_modules' \
         -cf - -C "$src" . | tar -xf - -C "$dst"
   fi
 }
