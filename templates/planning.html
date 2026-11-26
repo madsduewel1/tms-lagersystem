@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 sm:px-0">
+    <h1 class="text-2xl sm:text-3xl font-bold text-gray-100 mb-6"><i class="fas fa-calendar-check mr-2 text-purple-400"></i>Verplanung</h1>
+    <p class="text-sm text-gray-400 mb-4">Alle Geräte und Cases, die für Events eingeplant sind.</p>
+    {% if rows %}
+    <div class="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
+        <table class="w-full text-sm text-left text-gray-300">
+            <thead class="bg-gray-900/60 text-gray-400 text-xs uppercase">
+                <tr><th class="px-4 py-3">Event</th><th class="px-4 py-3">Zeitraum</th><th class="px-4 py-3">Lager</th><th class="px-4 py-3">Typ</th><th class="px-4 py-3">Gegenstand</th><th class="px-4 py-3">Menge</th></tr>
+            </thead>
+            <tbody class="divide-y divide-gray-700">
+                {% for row in rows %}
+                <tr class="hover:bg-gray-700/40">
+                    <td class="px-4 py-3"><a href="{{ base_path }}/events/{{ row.event.id }}" class="text-blue-400 hover:text-blue-300">{{ row.event.name }}</a></td>
+                    <td class="px-4 py-3 text-xs text-gray-400">{{ (row.event.start_at or '—')[:16] }}{% if row.event.end_at %} – {{ row.event.end_at[:16] }}{% endif %}</td>
+                    <td class="px-4 py-3 text-xs text-gray-400">{{ row.event.lager_name }}</td>
+                    <td class="px-4 py-3">{% if row.kind == 'case' %}<span class="text-yellow-400"><i class="fas fa-box mr-1"></i>Case</span>{% else %}<span class="text-blue-400"><i class="fas fa-lightbulb mr-1"></i>Gerät</span>{% endif %}</td>
+                    <td class="px-4 py-3">{{ row.name }}{% if row.case_name %} <span class="text-xs text-gray-500">({{ row.case_name }})</span>{% endif %}</td>
+                    <td class="px-4 py-3">{{ row.quantity }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="bg-gray-800 border border-gray-700 rounded-xl p-8 text-center text-gray-500">Keine Verplanungen vorhanden.</div>
+    {% endif %}
+</div>
+{% endblock %}

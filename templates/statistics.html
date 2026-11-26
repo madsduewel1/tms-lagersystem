@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 sm:px-0">
+    <h1 class="text-2xl sm:text-3xl font-bold text-gray-100 mb-6"><i class="fas fa-chart-bar mr-2 text-blue-400"></i>Statistik</h1>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+        {% for label, value in [('Geräte', totals.devices), ('Defekt', totals.defekt), ('Ausgeliehen', totals.ausgeliehen), ('Events', totals.events), ('Cases', totals.cases), ('Offene Ausleihen', totals.loans), ('Zugewiesen', totals.zugewiesen)] %}
+        <div class="bg-gray-800 border border-gray-700 rounded-xl p-4">
+            <div class="text-2xl font-bold text-gray-100">{{ value }}</div>
+            <div class="text-xs text-gray-500 uppercase tracking-wide mt-1">{{ label }}</div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <h2 class="text-lg font-semibold text-gray-200 mb-3">Meist genutzte Geräte</h2>
+    <div class="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden mb-8">
+        {% if top_devices %}
+        <table class="w-full text-sm text-left text-gray-300">
+            <thead class="bg-gray-900/60 text-gray-400 text-xs uppercase"><tr><th class="px-4 py-3">Gerät</th><th class="px-4 py-3">Lager</th><th class="px-4 py-3">Ausleihen</th><th class="px-4 py-3">Events</th><th class="px-4 py-3">Event-Menge</th></tr></thead>
+            <tbody class="divide-y divide-gray-700">
+                {% for item in top_devices %}<tr><td class="px-4 py-3">{{ item.name }}</td><td class="px-4 py-3 text-gray-400">{{ item.lager }}</td><td class="px-4 py-3">{{ item.loans }}</td><td class="px-4 py-3">{{ item.events }}</td><td class="px-4 py-3">{{ item.event_quantity }}</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        {% else %}<div class="p-6 text-center text-gray-500">Noch keine Nutzungsdaten.</div>{% endif %}
+    </div>
+
+    <h2 class="text-lg font-semibold text-gray-200 mb-3">Meist genutzte Cases</h2>
+    <div class="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
+        {% if top_cases %}
+        <table class="w-full text-sm text-left text-gray-300">
+            <thead class="bg-gray-900/60 text-gray-400 text-xs uppercase"><tr><th class="px-4 py-3">Case</th><th class="px-4 py-3">Lager</th><th class="px-4 py-3">Ausleihen</th><th class="px-4 py-3">Events</th></tr></thead>
+            <tbody class="divide-y divide-gray-700">
+                {% for item in top_cases %}<tr><td class="px-4 py-3">{{ item.name }}</td><td class="px-4 py-3 text-gray-400">{{ item.lager }}</td><td class="px-4 py-3">{{ item.loans }}</td><td class="px-4 py-3">{{ item.events }}</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        {% else %}<div class="p-6 text-center text-gray-500">Noch keine Nutzungsdaten.</div>{% endif %}
+    </div>
+</div>
+{% endblock %}

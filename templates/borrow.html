@@ -22,6 +22,7 @@
     {% endwith %}
 
     <!-- Admin Actions Section -->
+    {% if is_admin %}
     <div class="bg-gray-800 p-4 sm:p-6 rounded-xl sm:rounded-2xl mb-4 sm:mb-6 border border-gray-700">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <!-- Regenerate Missing Slips -->
@@ -37,11 +38,12 @@
                         <p class="text-xs sm:text-sm text-gray-400 mb-3">
                             Generiere alle fehlenden Auslei-Scheine neu. 
                         </p>
-                        <a href="{{ base_path }}/admin/regenerate_missing_slips" 
-                           class="inline-flex items-center px-3 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg text-xs sm:text-sm font-medium transition-colors touch-manipulation">
-                            <i class="fas fa-redo mr-2"></i>
-                            Fehlende Scheine regenerieren
-                        </a>
+                        <form method="POST" action="{{ url_for('admin_regenerate_missing_slips') }}">
+                            <button type="submit" class="inline-flex items-center px-3 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg text-xs sm:text-sm font-medium transition-colors touch-manipulation">
+                                <i class="fas fa-redo mr-2"></i>
+                                Fehlende Scheine regenerieren
+                            </button>
+                        </form>
                     </div>
                 </div>
             </div>
@@ -59,16 +61,18 @@
                         <p class="text-xs sm:text-sm text-gray-400 mb-3">
                             Lade alle Ausleihscheine als ZIP-Archiv herunter.
                         </p>
-                        <a href="{{ base_path }}/admin/download_all_slips" 
-                           class="inline-flex items-center px-3 py-2 bg-green-600 hover:bg-green-700 active:bg-green-800 rounded-lg text-xs sm:text-sm font-medium transition-colors touch-manipulation">
-                            <i class="fas fa-download mr-2"></i>
-                            Alle Scheine herunterladen (ZIP)
-                        </a>
+                        <form method="POST" action="{{ url_for('admin_download_all_slips') }}">
+                            <button type="submit" class="inline-flex items-center px-3 py-2 bg-green-600 hover:bg-green-700 active:bg-green-800 rounded-lg text-xs sm:text-sm font-medium transition-colors touch-manipulation">
+                                <i class="fas fa-download mr-2"></i>
+                                Alle Scheine herunterladen (ZIP)
+                            </button>
+                        </form>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+    {% endif %}
 
     <!-- Barcode Scanner Form -->
     <form method="POST" class="bg-gray-800 p-4 sm:p-6 rounded-xl sm:rounded-2xl mb-4 sm:mb-6 border border-gray-700">
@@ -102,10 +106,13 @@
             {% for device in borrow_list %}
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-0 bg-gray-700 p-3 sm:p-4 rounded-lg border border-gray-600">
                 <div class="flex-1 min-w-0 w-full sm:w-auto">
-                    <div class="font-medium text-gray-100 text-sm sm:text-base truncate">{{ device.name }}</div>
+                    <div class="font-medium text-gray-100 text-sm sm:text-base truncate">
+                        {% if device.kind == 'case' %}<i class="fas fa-box mr-1 text-yellow-400"></i>{% endif %}{{ device.name }}{% if device.case_id %} <span class="text-xs text-gray-500">(Case-Inhalt)</span>{% endif %}
+                    </div>
                     <div class="text-xs sm:text-sm text-gray-400 truncate">({{ device.barcode }}){% if device.max_quantity > 1 %} · max. {{ device.max_quantity }}{% endif %}</div>
                 </div>
                 <div class="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto">
+                    {% if device.kind != 'case' %}
                     <form method="POST" action="{{ url_for('update_borrow_quantity') }}" class="flex items-center gap-2">
                         <input type="hidden" name="device_id" value="{{ device.id }}">
                         <label class="text-xs text-gray-400 whitespace-nowrap">Menge</label>
@@ -115,7 +122,8 @@
                             OK
                         </button>
                     </form>
-                    <a href="{{ base_path }}/remove_from_borrow/{{ device.id }}"
+                    {% endif %}
+                    <a href="{{ url_for('remove_from_borrow', item_id=device.id, kind=device.kind or 'device') }}"
                        class="text-red-400 hover:text-red-300 active:text-red-200 transition-colors touch-manipulation p-2">
                         <i class="fas fa-times mr-2 sm:mr-0"></i>
                         <span class="sm:hidden">Entfernen</span>

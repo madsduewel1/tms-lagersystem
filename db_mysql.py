@@ -4,9 +4,9 @@ from urllib.parse import urlparse, unquote
 
 import pymysql
 
-DATABASE_URL = os.environ.get('DATABASE_URL') or (
-    'mysql+pymysql://testsystem:testsystempass@localhost:3306/testsystem?charset=utf8mb4'
-)
+DATABASE_URL = os.environ.get('DATABASE_URL')
+if not DATABASE_URL:
+    raise RuntimeError('DATABASE_URL muss als Umgebungsvariable gesetzt sein.')
 
 
 def _connection_params(database=None):

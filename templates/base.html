@@ -164,6 +164,9 @@
                     <div class="hidden md:flex items-center gap-5 text-sm">
                         <a href="{{ base_path }}/dashboard" class="text-gray-400 hover:text-white">Dashboard</a>
                         <a href="{{ base_path }}/events" class="text-gray-400 hover:text-white">Events</a>
+                        <a href="{{ base_path }}/calendar" class="text-gray-400 hover:text-white">Kalender</a>
+                        <a href="{{ base_path }}/planning" class="text-gray-400 hover:text-white">Planung</a>
+                        <a href="{{ base_path }}/statistics" class="text-gray-400 hover:text-white">Statistik</a>
                         {% if session.role == 'admin' %}
                         <a href="{{ base_path }}/manage_lager" class="text-gray-400 hover:text-white">Lager</a>
                         <a href="{{ base_path }}/verwaltung" class="text-gray-400 hover:text-white">Verwaltung</a>
@@ -644,11 +647,9 @@
                                     <p class="text-[13px] leading-relaxed mb-1.5 ${isUnread ? 'text-white' : 'text-gray-500'}">${notification.message}</p>
                                     <span class="text-[11px] text-gray-600">${notification.timestamp}</span>
                                     ${isUpdate ? `
-                                        <a href="{{ base_path }}/update" 
-                                           class="inline-flex items-center gap-2 mt-3 px-4 py-2.5 bg-gray-700 rounded-xl text-gray-100 text-[13px] font-semibold hover:bg-gray-600 transition-all">
-                                            <i class="fas fa-download text-xs"></i>
-                                            Update herunterladen
-                                        </a>
+                                        <span class="inline-block mt-3 text-[12px] text-gray-400">
+                                            Update bitte serverseitig einspielen.
+                                        </span>
                                     ` : ''}
                                 </div>
                                 ${isUnread ? '<div class="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0 mt-1"></div>' : ''}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-0">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h1 class="text-2xl sm:text-3xl font-bold text-gray-100"><i class="fas fa-calendar-alt mr-2 text-purple-400"></i>Kalender</h1>
+        <div class="flex items-center gap-2">
+            <a href="{{ url_for('calendar', year=prev_year, month=prev_month) }}" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm text-gray-300" title="Vorheriger Monat"><i class="fas fa-chevron-left"></i></a>
+            <a href="{{ url_for('calendar') }}" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-xs text-gray-300">Heute</a>
+            <a href="{{ url_for('calendar', year=next_year, month=next_month) }}" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm text-gray-300" title="Nächster Monat"><i class="fas fa-chevron-right"></i></a>
+            <a href="{{ base_path }}/events/create" class="px-3 py-2 bg-pink-600 hover:bg-pink-700 rounded-lg text-xs font-medium text-white"><i class="fas fa-plus mr-1"></i>Event</a>
+        </div>
+    </div>
+
+    <div class="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden mb-6">
+        <div class="px-4 py-3 bg-gray-900/60 border-b border-gray-700 flex items-center justify-between">
+            <h2 class="text-lg font-semibold text-gray-100">{{ month_label }}</h2>
+            <span class="text-xs text-gray-500">Mehrtägige Events erscheinen an jedem Tag</span>
+        </div>
+        <table class="w-full table-fixed border-collapse">
+            <thead>
+                <tr class="bg-gray-900/40 text-xs uppercase text-gray-500">
+                    {% for weekday in ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] %}
+                    <th class="w-[14.28%] px-2 py-2 font-medium text-center">{{ weekday }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-700">
+                {% for week in weeks %}
+                <tr class="divide-x divide-gray-700">
+                    {% for day in week %}
+                    <td class="h-24 sm:h-32 align-top p-1 sm:p-2 {% if day == 0 %}bg-gray-900/30{% elif day == today_day %}bg-purple-600/10{% endif %}">
+                        {% if day %}
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs sm:text-sm font-medium {% if day == today_day %}text-purple-300{% else %}text-gray-400{% endif %}">{{ day }}</span>
+                        </div>
+                        <div class="space-y-1">
+                            {% set day_events = events_by_day.get(day, []) %}
+                            {% for item in day_events[:3] %}
+                            <a href="{{ base_path }}/events/{{ item.event.id }}"
+                               class="block px-1.5 py-1 rounded bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/20 text-purple-200 text-[11px] leading-tight truncate"
+                               title="{{ item.event.name }}">
+                                {% if item.starts_today and item.time %}<span class="text-purple-400">{{ item.time }}</span> {% endif %}{{ item.event.name }}
+                            </a>
+                            {% endfor %}
+                            {% if day_events|length > 3 %}
+                            <div class="text-[11px] text-gray-500 px-1">+{{ day_events|length - 3 }} weitere</div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if undated %}
+    <div class="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
+        <h2 class="text-sm font-semibold text-gray-300 px-4 py-3 bg-gray-900/50 border-b border-gray-700">Ohne Datum</h2>
+        <div class="divide-y divide-gray-700">
+            {% for event in undated %}
+            <a href="{{ base_path }}/events/{{ event.id }}" class="block px-4 py-3 hover:bg-gray-700/40">
+                <span class="text-sm text-gray-200">{{ event.name }}</span>
+                <span class="text-xs text-gray-500 ml-2">{{ event.lager_name }}</span>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -126,6 +126,7 @@ function setDefault(labelId) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
+            'X-CSRF-Token': '{{ csrf_token() }}'
         }
     })
     .then(response => response.json())
@@ -146,16 +147,17 @@ function deleteLabel(labelId) {
     if (confirm('Sind Sie sicher, dass Sie dieses Label löschen möchten?')) {
         fetch(`${BASE_PATH}/delete-label/${labelId}`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                location.reload();
-            } else {
-                alert('Fehler beim Löschen des Labels');
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': '{{ csrf_token() }}'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Fehler beim Löschen des Labels');
             }
         })
         .catch(error => {

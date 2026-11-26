@@ -348,7 +348,7 @@
             updateLabelSize();
             
             {% if layout_data and layout_data != '{}' %}
-            loadLayoutFromData({{ layout_data|safe }});
+            loadLayoutFromData(JSON.parse({{ layout_data|tojson }}));
             {% endif %}
         });
 
@@ -689,6 +689,7 @@
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'X-CSRF-Token': '{{ csrf_token() }}'
                     },
                     body: JSON.stringify(layout)
                 });
@@ -736,12 +737,13 @@
                     field.dataset.rotation = fieldData.rotation || '0';
                     field.style.transform = `rotate(${field.dataset.rotation}deg)`;
 
-                    field.innerHTML = `
-                        <div class="p-1 text-xs text-center h-full flex items-center justify-center overflow-hidden">
-                            ${fieldData.text}
-                        </div>
-                        <div class="resize-handle"></div>
-                    `;
+                    field.innerHTML = '';
+                    const textDiv = document.createElement('div');
+                    textDiv.className = 'p-1 text-xs text-center h-full flex items-center justify-center overflow-hidden';
+                    textDiv.textContent = fieldData.text || '';
+                    const handle = document.createElement('div');
+                    handle.className = 'resize-handle';
+                    field.append(textDiv, handle);
 
                     field.addEventListener('click', function(e) {
                         e.stopPropagation();

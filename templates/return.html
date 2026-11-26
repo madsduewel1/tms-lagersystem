@@ -58,8 +58,42 @@
     </div>
     {% endif %}
 
-    <!-- Devices to Return -->
-    {% if devices_to_return %}
+    <!-- Cases to Return -->
+    {% if cases_to_return %}
+    <div class="bg-gray-800 p-4 sm:p-6 rounded-xl sm:rounded-2xl mb-4 sm:mb-6 border border-gray-700">
+        <h2 class="text-lg sm:text-xl font-semibold mb-3 sm:mb-4 text-gray-100">Cases zur Rückgabe:</h2>
+        <form method="POST">
+            <input type="hidden" name="ausleih_id" value="{{ cases_to_return[0][3] }}">
+            <div class="space-y-2 sm:space-y-3 mb-4 sm:mb-6">
+                {% for case in cases_to_return %}
+                <label class="flex items-start sm:items-center bg-gray-700 p-3 sm:p-4 rounded-lg border border-gray-600 cursor-pointer hover:bg-gray-600 transition-colors touch-manipulation">
+                    <input type="checkbox" name="return_cases" value="{{ case[0] }}"
+                           class="mr-3 mt-0.5 sm:mt-0 w-5 h-5 flex-shrink-0 rounded border-gray-500 bg-gray-600 text-blue-600" checked>
+                    <div class="flex-1 min-w-0">
+                        <span class="font-medium text-gray-100 text-sm sm:text-base block truncate">{{ case[1] }}</span>
+                        <span class="text-xs sm:text-sm text-gray-400 block truncate">({{ case[2] }})</span>
+                    </div>
+                </label>
+                {% endfor %}
+            </div>
+            {% if devices_to_return %}
+            <h3 class="text-sm font-semibold text-gray-300 mb-2">Enthaltene Geräte:</h3>
+            <div class="space-y-2 sm:space-y-3 mb-4 sm:mb-6">
+                {% for device in devices_to_return %}
+                <label class="flex items-start sm:items-center bg-gray-700 p-3 rounded-lg border border-gray-600 cursor-pointer">
+                    <input type="checkbox" name="return_devices" value="{{ device[0] }}" class="mr-3 w-5 h-5" checked>
+                    <span class="font-medium text-gray-100 text-sm truncate">{{ device[1] }} ({{ device[2] }})</span>
+                </label>
+                {% endfor %}
+            </div>
+            {% endif %}
+            <button type="submit" name="complete_return"
+                    class="w-full bg-green-600 hover:bg-green-700 active:bg-green-800 p-3 sm:p-4 rounded-lg font-semibold transition-colors touch-manipulation text-sm sm:text-base">
+                <i class="fas fa-check mr-2"></i>Rückgabe abschließen
+            </button>
+        </form>
+    </div>
+    {% elif devices_to_return %}
     <div class="bg-gray-800 p-4 sm:p-6 rounded-xl sm:rounded-2xl mb-4 sm:mb-6 border border-gray-700">
         <h2 class="text-lg sm:text-xl font-semibold mb-3 sm:mb-4 text-gray-100">Geräte zur Rückgabe:</h2>
         <form method="POST">

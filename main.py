@@ -1,16 +1,20 @@
-from flask import Flask, render_template, request, redirect, url_for, session, jsonify, send_file, flash
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify, send_file, flash, abort
 from flask_cors import CORS
+from config import Config
 from markupsafe import Markup
 from db_mysql import get_users_conn, get_lager_conn, drop_lager_db, lager_db_exists
 import os
-import random
+import secrets
 import string
-from datetime import datetime
+from datetime import datetime, date, timedelta
+import calendar as calendar_module
 import qrcode
 import io
 import base64
 import shutil
 import csv
+from html import escape as html_escape
+from urllib.parse import urlparse
 from werkzeug.utils import secure_filename
 from docx import Document
 from docx.shared import Inches, Pt, Cm
@@ -38,8 +42,17 @@ from concurrent.futures import ThreadPoolExecutor
 import threading
 
 app = Flask(__name__)
-CORS(app, resources={r"/*": {"origins": "*"}}, supports_credentials=True)
-app.secret_key = 'your-secret-key'
+app.config.from_object(Config)
+
+_ALLOWED_ORIGINS = [origin.strip() for origin in os.environ.get('ALLOWED_ORIGINS', '').split(',') if origin.strip()]
+if not _ALLOWED_ORIGINS:
+    _ALLOWED_ORIGINS = [
+        'https://projects.schnikdu.internal',
+        'https://dev-hub.fritz.box',
+        'http://localhost:5000',
+        'http://127.0.0.1:5000',
+    ]
+CORS(app, resources={r"/*": {"origins": _ALLOWED_ORIGINS}}, supports_credentials=True)
 
 VERSION = "5.0"
 LATEST_VERSION = None
@@ -105,11 +118,13 @@ def init_user_db():
                  (group_id INTEGER NOT NULL,
                   user_id VARCHAR(100) NOT NULL,
                   PRIMARY KEY (group_id, user_id))''')
-    c.execute("INSERT IGNORE INTO users (id, name, password, role) VALUES (%s, %s, %s, %s)",
-              ('TMS-T', 'TMS Technik', generate_password_hash('TMS-T'), 'admin'))
-    c.execute("UPDATE users SET role = 'admin' WHERE id = 'TMS-T'")
-    c.execute("UPDATE users SET password = %s WHERE id = 'TMS-T' AND (password IS NULL OR password = '')",
-              (generate_password_hash('TMS-T'),))
+    bootstrap_id = os.environ.get('BOOTSTRAP_ADMIN_ID')
+    bootstrap_password = os.environ.get('BOOTSTRAP_ADMIN_PASSWORD')
+    if bootstrap_id and bootstrap_password:
+        c.execute("SELECT id FROM users WHERE id = %s", (bootstrap_id,))
+        if not c.fetchone():
+            c.execute("INSERT INTO users (id, name, password, role) VALUES (%s, %s, %s, 'admin')",
+                      (bootstrap_id, bootstrap_id, generate_password_hash(bootstrap_password)))
     conn.commit()
     conn.close()
     init_events_db()
@@ -173,6 +188,15 @@ def init_events_db():
     c.execute('''CREATE TABLE IF NOT EXISTS app_settings
                  (setting_key VARCHAR(100) PRIMARY KEY,
                   setting_value TEXT)''')
+    c.execute('''CREATE TABLE IF NOT EXISTS event_contract_settings
+                 (event_id INTEGER PRIMARY KEY,
+                  contract_type VARCHAR(50) DEFAULT 'Verleih',
+                  payment_status VARCHAR(50) DEFAULT 'verliehen',
+                  discount REAL DEFAULT 0,
+                  deposit REAL DEFAULT 0,
+                  borrower_name VARCHAR(255),
+                  notes TEXT,
+                  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)''')
     c.execute('''CREATE TABLE IF NOT EXISTS event_requests
                  (id INTEGER PRIMARY KEY AUTO_INCREMENT,
                   event_name VARCHAR(255) NOT NULL,
@@ -286,13 +310,13 @@ def active_event_assignment_exists(lager_id, item_id, kind):
         c.execute("""SELECT 1 FROM event_cases ec
                      JOIN events e ON e.id = ec.event_id
                      WHERE ec.lager_id = ? AND ec.case_id = ?
-                       AND (e.end_at IS NULL OR e.end_at >= ?)
+                       AND e.end_at IS NOT NULL AND e.end_at >= ?
                      LIMIT 1""", (lager_id, item_id, now))
     else:
         c.execute("""SELECT 1 FROM event_devices ed
                      JOIN events e ON e.id = ed.event_id
                      WHERE ed.lager_id = ? AND ed.device_id = ?
-                       AND (e.end_at IS NULL OR e.end_at >= ?)
+                       AND e.end_at IS NOT NULL AND e.end_at >= ?
                      LIMIT 1""", (lager_id, item_id, now))
     row = c.fetchone()
     conn.close()
@@ -386,6 +410,8 @@ def refresh_event_item_statuses(lager_id, device_ids, case_ids):
 
 
 def get_event_role(event_id, user_id):
+    if session.get('role') == 'admin':
+        return 'host'
     conn = get_users_conn()
     c = conn.cursor()
     c.execute("SELECT role FROM event_permissions WHERE event_id = ? AND user_id = ?", (event_id, user_id))
@@ -499,20 +525,21 @@ def datetime_for_input(value):
     return str(value).replace(' ', 'T')[:16]
 
 
-def get_user_events(user_id, limit=None):
+def get_user_events(user_id, limit=None, admin=False):
     conn = get_users_conn()
     c = conn.cursor()
     query = """SELECT e.id, e.name, e.organizer, e.description, e.lager_id,
-                      e.start_at, e.end_at, e.created_by, e.created_at,
-                      COALESCE((SELECT GROUP_CONCAT(l2.name ORDER BY l2.name SEPARATOR ', ')
-                                FROM event_lagers el2 JOIN lager l2 ON l2.id = el2.lager_id
-                                WHERE el2.event_id = e.id), l.name), ep.role,
-                      (SELECT COALESCE(SUM(ed.quantity), 0) FROM event_devices ed WHERE ed.event_id = e.id)
+                       e.start_at, e.end_at, e.created_by, e.created_at,
+                       COALESCE((SELECT GROUP_CONCAT(l2.name ORDER BY l2.name SEPARATOR ', ')
+                                  FROM event_lagers el2 JOIN lager l2 ON l2.id = el2.lager_id
+                                 WHERE el2.event_id = e.id), l.name), ep.role,
+                       (SELECT COALESCE(SUM(ed.quantity), 0) FROM event_devices ed WHERE ed.event_id = e.id)
                FROM events e
-               JOIN event_permissions ep ON ep.event_id = e.id AND ep.user_id = ?
+               LEFT JOIN event_permissions ep ON ep.event_id = e.id AND ep.user_id = ?
                LEFT JOIN lager l ON l.id = e.lager_id
+               WHERE ? = 1 OR ep.user_id IS NOT NULL
                ORDER BY (e.start_at IS NULL), e.start_at, e.id DESC"""
-    params = [user_id]
+    params = [user_id, 1 if admin else 0]
     if limit:
         query += " LIMIT %s"
         params.append(int(limit))
@@ -526,7 +553,7 @@ def get_user_events(user_id, limit=None):
             'lager_id': row[4], 'start_at': str(row[5]) if row[5] else None,
             'end_at': str(row[6]) if row[6] else None, 'created_by': row[7],
             'created_at': str(row[8]) if row[8] else None,
-            'lager_name': row[9] or row[4], 'role': row[10],
+            'lager_name': row[9] or row[4], 'role': row[10] or ('host' if admin else None),
             'device_quantity': row[11] or 0,
         })
     return events
@@ -548,6 +575,65 @@ def require_admin():
     if not is_admin():
         return redirect(url_for('dashboard'))
     return None
+
+
+def csrf_token():
+    if 'csrf_token' not in session:
+        session['csrf_token'] = secrets.token_urlsafe(32)
+    return session['csrf_token']
+
+
+SYSTEM_TYPES = ('personal', 'institutional')
+
+
+@app.before_request
+def enforce_security():
+    if request.endpoint == 'static':
+        return None
+    csrf_token()
+    user_id = session.get('user_id')
+    if user_id:
+        conn = get_users_conn()
+        c = conn.cursor()
+        c.execute("SELECT name, role FROM users WHERE id = %s", (user_id,))
+        row = c.fetchone()
+        conn.close()
+        if not row:
+            session.clear()
+            return redirect(url_for('login'))
+        if session.get('role') != row[1]:
+            session['role'] = row[1]
+    lager_id = session.get('current_lager')
+    if lager_id and user_id and not user_has_lager_access(lager_id, user_id, is_admin()):
+        session.pop('current_lager', None)
+        session.pop('borrow_list', None)
+    if request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+        payload = request.get_json(silent=True) or {}
+        supplied = request.form.get('csrf_token') or request.headers.get('X-CSRF-Token') or payload.get('csrf_token')
+        expected = session.get('csrf_token')
+        token_ok = bool(expected and supplied and secrets.compare_digest(str(supplied), str(expected)))
+        origin = request.headers.get('Origin')
+        origin_ok = bool(origin and urlparse(origin).netloc == request.host)
+        referer = request.headers.get('Referer')
+        referer_ok = bool(referer and urlparse(referer).netloc == request.host)
+        if not token_ok and not origin_ok and not referer_ok:
+            abort(403)
+    return None
+
+
+@app.after_request
+def inject_csrf_token(response):
+    if response.status_code != 200 or response.mimetype != 'text/html' or 'csrf_token' not in session:
+        return response
+    html_text = response.get_data(as_text=True)
+    form_tag = re.compile(r'(<form\b[^>]*\bmethod\s*=\s*["\']POST["\'][^>]*>)', re.IGNORECASE)
+    if not form_tag.search(html_text):
+        return response
+    token = html_escape(str(session['csrf_token']), quote=True)
+    html_text = form_tag.sub(lambda match: match.group(1) +
+                             f'<input type="hidden" name="csrf_token" value="{token}">', html_text)
+    response.set_data(html_text)
+    return response
 
 
 def _backup_json_value(value):
@@ -674,7 +760,12 @@ def _replace_database_contents(connection, snapshot):
             placeholders = ', '.join('?' for _ in columns)
             sql = f'INSERT INTO {_safe_sql_identifier(table_name)} ({quoted_columns}) VALUES ({placeholders})'
             for row in table_data['rows']:
-                cursor.execute(sql, tuple(_restore_json_value(value) for value in row))
+                values = [_restore_json_value(value) for value in row]
+                if table_name == 'users' and 'password' in columns:
+                    password_index = columns.index('password')
+                    if not values[password_index]:
+                        values[password_index] = generate_password_hash(secrets.token_urlsafe(32))
+                cursor.execute(sql, tuple(values))
         connection.commit()
     except Exception:
         connection.rollback()
@@ -797,6 +888,22 @@ def create_warehouse_db(lager_id):
                    PRIMARY KEY (case_id, geraet_id),
                    UNIQUE KEY uq_case_device (geraet_id),
                    INDEX idx_case_id (case_id))''')
+    c.execute('''CREATE TABLE IF NOT EXISTS ausleih_cases
+                 (id INTEGER PRIMARY KEY AUTO_INCREMENT,
+                   ausleih_id VARCHAR(255) NOT NULL,
+                   case_id INTEGER NOT NULL,
+                   barcode VARCHAR(255),
+                   quantity INTEGER DEFAULT 1,
+                   INDEX idx_ausleih_case (ausleih_id),
+                   INDEX idx_case_id (case_id))''')
+    c.execute('''CREATE TABLE IF NOT EXISTS device_dmx_profiles
+                 (id INTEGER PRIMARY KEY AUTO_INCREMENT,
+                   device_id INTEGER NOT NULL,
+                   name VARCHAR(255) NOT NULL,
+                   channels LONGTEXT,
+                   is_active INTEGER DEFAULT 0,
+                   UNIQUE KEY uq_device_dmx_profile (device_id, name),
+                   INDEX idx_dmx_device (device_id))''')
     conn.commit()
     conn.close()
 
@@ -807,7 +914,7 @@ def migrate_warehouse_db(lager_id):
     create_warehouse_db(lager_id)
 
 def generate_random_id(length=6):
-    return ''.join(random.choices(string.digits, k=length))
+    return ''.join(secrets.choice(string.digits) for _ in range(length))
 
 def get_db_connection(lager_id):
     return get_lager_conn(lager_id)
@@ -831,10 +938,6 @@ def get_lager_system_type(lager_id):
     conn.close()
     return result[0] if result else 'personal'
 
-
-def backup_db(lager_id, operation):
-    # MySQL/MariaDB data is managed by the database server; no file copy needed.
-    return None
 
 
 def _read_uploaded_device_image(upload):
@@ -908,6 +1011,28 @@ def _decode_dmx_channel_map(raw_value):
         pass
     return []
 
+
+def _sync_default_dmx_profile(conn, device_id, channel_map):
+    c = conn.cursor()
+    if channel_map:
+        c.execute("""INSERT INTO device_dmx_profiles (device_id, name, channels, is_active)
+                     VALUES (?, 'Standard', ?, 1)
+                     ON DUPLICATE KEY UPDATE channels = VALUES(channels), is_active = 1""",
+                  (device_id, channel_map))
+        c.execute("UPDATE device_dmx_profiles SET is_active = 0 WHERE device_id = ? AND name != 'Standard'")
+    else:
+        c.execute("UPDATE device_dmx_profiles SET is_active = 0 WHERE device_id = ? AND name = 'Standard'")
+    c.execute("UPDATE geraete SET dmx_belegung = ? WHERE id = ?", (channel_map, device_id))
+
+
+def _active_dmx_profile_name(conn, device_id):
+    c = conn.cursor()
+    c.execute("""SELECT name FROM device_dmx_profiles
+                 WHERE device_id = ? AND is_active = 1 ORDER BY id DESC LIMIT 1""", (device_id,))
+    row = c.fetchone()
+    return row[0] if row else None
+
+
 @app.route('/', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
@@ -926,12 +1051,14 @@ def login():
                 except Exception:
                     valid = False
             else:
-                valid = True
+                valid = False
             if valid:
                 session.clear()
                 session['user_id'] = user_id
                 session['user_name'] = user[0]
                 session['role'] = user[2] or 'user'
+                session.permanent = True
+                csrf_token()
                 return redirect(url_for('dashboard'))
         return redirect(url_for('login'))
     if 'user_id' in session:
@@ -952,15 +1079,17 @@ def dashboard():
     c.execute("SELECT id, name FROM lager WHERE created_by = ? OR FIND_IN_SET(?, access_users) > 0 ORDER BY name",
               (session['user_id'], session['user_id']))
     lagers = c.fetchall()
-    c.execute("""SELECT id, event_name, organizer, contact_name, email, phone, location,
-                        start_at, end_at, description, created_at
-                 FROM event_requests
-                 WHERE status = 'new'
-                 ORDER BY created_at DESC
-                 LIMIT 10""")
-    event_requests = c.fetchall()
+    event_requests = []
+    if is_admin():
+        c.execute("""SELECT id, event_name, organizer, contact_name, email, phone, location,
+                            start_at, end_at, description, created_at
+                     FROM event_requests
+                     WHERE status = 'new'
+                     ORDER BY created_at DESC
+                     LIMIT 10""")
+        event_requests = c.fetchall()
     conn.close()
-    events = get_user_events(session['user_id'], limit=6)
+    events = get_user_events(session['user_id'], limit=6, admin=is_admin())
     return render_template('dashboard.html', title="Dashboard", lagers=lagers, events=events,
                            event_requests=event_requests,
                            is_admin=is_admin(), update_available=UPDATE_AVAILABLE,
@@ -979,6 +1108,8 @@ def create_lager():
         if session['user_id'] not in access_users:
             access_users.append(session['user_id'])
         system_type = request.form.get('system_type', 'personal')
+        if system_type not in SYSTEM_TYPES:
+            system_type = 'personal'
         lager_id = generate_random_id(8)
         conn = get_users_conn()
         c = conn.cursor()
@@ -1021,6 +1152,8 @@ def warehouse(lager_id):
         return redirect(url_for('dashboard'))
 
     create_warehouse_db(lager_id)
+    if session.get('current_lager') != lager_id:
+        session.pop('borrow_list', None)
     session['current_lager'] = lager_id
     return render_template('warehouse.html', title="Lager", lager_id=lager_id)
 
@@ -1229,14 +1362,264 @@ def events():
     if 'user_id' not in session:
         return redirect(url_for('login'))
 
-    event_list = get_user_events(session['user_id'])
+    event_list = get_user_events(session['user_id'], admin=is_admin())
     return render_template('events.html', title="Events", events=event_list)
+
+
+def _accessible_lager_ids():
+    return [str(row[0]) for row in get_accessible_lagers(session['user_id'], is_admin())]
+
+
+def _event_quantity_map(lager_ids):
+    if not lager_ids:
+        return {}, {}
+    placeholders = ','.join('?' for _ in lager_ids)
+    conn = get_users_conn()
+    c = conn.cursor()
+    c.execute(f"""SELECT ed.lager_id, ed.device_id, COUNT(*), COALESCE(SUM(ed.quantity), 0)
+                  FROM event_devices ed JOIN events e ON e.id = ed.event_id
+                  WHERE ed.lager_id IN ({placeholders}) GROUP BY ed.lager_id, ed.device_id""",
+              tuple(lager_ids))
+    device_usage = {(str(row[0]), row[1]): (row[2], row[3]) for row in c.fetchall()}
+    c.execute(f"""SELECT ec.lager_id, ec.case_id, COUNT(*)
+                  FROM event_cases ec JOIN events e ON e.id = ec.event_id
+                  WHERE ec.lager_id IN ({placeholders}) GROUP BY ec.lager_id, ec.case_id""",
+              tuple(lager_ids))
+    case_usage = {(str(row[0]), row[1]): (row[2], 0) for row in c.fetchall()}
+    conn.close()
+    return device_usage, case_usage
+
+
+@app.route('/calendar')
+def calendar():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    today = date.today()
+    try:
+        year = int(request.args.get('year', today.year))
+        month = int(request.args.get('month', today.month))
+    except (TypeError, ValueError):
+        year, month = today.year, today.month
+    month = max(1, min(12, month))
+    month_start = date(year, month, 1)
+    month_end = date(year, month, calendar_module.monthrange(year, month)[1])
+
+    events = get_user_events(session['user_id'], admin=is_admin())
+
+    def parse_event_date(value):
+        if not value:
+            return None
+        try:
+            return datetime.fromisoformat(str(value).replace('T', ' ')[:19]).date()
+        except ValueError:
+            return None
+
+    events_by_day = {}
+    undated = []
+    for event in events:
+        start = parse_event_date(event.get('start_at'))
+        end = parse_event_date(event.get('end_at'))
+        if not start and not end:
+            undated.append(event)
+            continue
+        start = start or end
+        end = end or start
+        day = max(start, month_start)
+        last_day = min(end, month_end)
+        while day <= last_day:
+            events_by_day.setdefault(day.day, []).append({
+                'event': event,
+                'starts_today': day == start,
+                'ends_today': day == end,
+                'time': str(event.get('start_at') or '')[11:16],
+            })
+            day += timedelta(days=1)
+
+    previous_month = month_start - timedelta(days=1)
+    next_month = month_end + timedelta(days=1)
+    month_names = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
+                   'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
+    return render_template(
+        'calendar.html', title='Kalender',
+        weeks=calendar_module.monthcalendar(year, month),
+        month_label=f"{month_names[month - 1]} {year}",
+        year=year, month=month,
+        prev_year=previous_month.year, prev_month=previous_month.month,
+        next_year=next_month.year, next_month=next_month.month,
+        today_day=today.day if today.year == year and today.month == month else None,
+        events_by_day=events_by_day, undated=undated,
+    )
+
+
+@app.route('/planning')
+def planning():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    events = get_user_events(session['user_id'], admin=is_admin())
+    lager_ids = _accessible_lager_ids()
+    device_names, case_names = {}, {}
+    for lager_id in lager_ids:
+        create_warehouse_db(lager_id)
+        conn = get_db_connection(lager_id)
+        c = conn.cursor()
+        c.execute('SELECT id, name FROM geraete')
+        device_names.update({(lager_id, row[0]): row[1] for row in c.fetchall()})
+        c.execute('SELECT id, name FROM cases')
+        case_names.update({(lager_id, row[0]): row[1] for row in c.fetchall()})
+        conn.close()
+
+    rows = []
+    conn = get_users_conn()
+    c = conn.cursor()
+    for event in events:
+        c.execute("""SELECT lager_id, device_id, case_id, quantity FROM event_devices
+                     WHERE event_id = ? ORDER BY lager_id, device_id""", (event['id'],))
+        for lager_id, device_id, case_id, quantity in c.fetchall():
+            rows.append({
+                'event': event, 'kind': 'device', 'lager_id': str(lager_id),
+                'name': device_names.get((str(lager_id), device_id), f'Gerät #{device_id}'),
+                'quantity': quantity or 1,
+                'case_name': case_names.get((str(lager_id), case_id)) if case_id else None,
+            })
+        c.execute("SELECT lager_id, case_id FROM event_cases WHERE event_id = ? ORDER BY lager_id, case_id",
+                  (event['id'],))
+        for lager_id, case_id in c.fetchall():
+            rows.append({
+                'event': event, 'kind': 'case', 'lager_id': str(lager_id),
+                'name': case_names.get((str(lager_id), case_id), f'Case #{case_id}'),
+                'quantity': 1, 'case_name': None,
+            })
+    conn.close()
+    return render_template('planning.html', title='Verplanung', rows=rows, events=events)
+
+
+@app.route('/devices/<int:device_id>/planning')
+def device_planning(device_id):
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    lager_id = session.get('current_lager')
+    if not lager_id and not is_admin():
+        return redirect(url_for('dashboard'))
+    if not is_admin() and lager_id and not user_has_lager_access(lager_id, session['user_id']):
+        return redirect(url_for('dashboard'))
+
+    matches = []
+    conn = get_users_conn()
+    c = conn.cursor()
+    if is_admin():
+        c.execute("""SELECT e.id, e.name, e.start_at, e.end_at, ed.lager_id, ed.quantity
+                     FROM event_devices ed JOIN events e ON e.id = ed.event_id
+                     WHERE ed.device_id = ? ORDER BY e.start_at, e.id DESC""", (device_id,))
+    else:
+        c.execute("""SELECT e.id, e.name, e.start_at, e.end_at, ed.lager_id, ed.quantity
+                     FROM event_devices ed JOIN events e ON e.id = ed.event_id
+                     JOIN event_permissions ep ON ep.event_id = e.id AND ep.user_id = ?
+                     WHERE ed.device_id = ? ORDER BY e.start_at, e.id DESC""",
+                  (session['user_id'], device_id))
+    for row in c.fetchall():
+        matches.append({'id': row[0], 'name': row[1],
+                        'start_at': str(row[2]) if row[2] else None,
+                        'end_at': str(row[3]) if row[3] else None,
+                        'lager_name': get_lager_name(row[4]), 'quantity': row[5] or 1})
+    conn.close()
+
+    device = None
+    if lager_id:
+        create_warehouse_db(lager_id)
+        wconn = get_db_connection(lager_id)
+        wc = wconn.cursor()
+        wc.execute('SELECT id, name, barcode FROM geraete WHERE id = ?', (device_id,))
+        device = wc.fetchone()
+        wconn.close()
+    return render_template('device_planning.html', title='Geräte-Verplanung',
+                           device=device, matches=matches)
+
+
+@app.route('/statistics')
+def statistics():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    lager_ids = _accessible_lager_ids()
+    totals = {'devices': 0, 'defekt': 0, 'ausgeliehen': 0, 'zugewiesen': 0,
+              'cases': 0, 'loans': 0, 'events': 0}
+    loan_usage = {}
+    case_loan_usage = {}
+    device_names, case_names = {}, {}
+    for lager_id in lager_ids:
+        create_warehouse_db(lager_id)
+        conn = get_db_connection(lager_id)
+        c = conn.cursor()
+        c.execute("""SELECT COUNT(*),
+                     COALESCE(SUM(CASE WHEN status = 'defekt' THEN 1 ELSE 0 END), 0),
+                     COALESCE(SUM(CASE WHEN status = 'ausgeliehen' THEN 1 ELSE 0 END), 0),
+                     COALESCE(SUM(CASE WHEN status = 'zugewiesen' THEN 1 ELSE 0 END), 0)
+                     FROM geraete""")
+        row = c.fetchone()
+        totals['devices'] += row[0] or 0
+        totals['defekt'] += row[1] or 0
+        totals['ausgeliehen'] += row[2] or 0
+        totals['zugewiesen'] += row[3] or 0
+        c.execute('SELECT COUNT(*) FROM cases')
+        totals['cases'] += c.fetchone()[0] or 0
+        c.execute("SELECT COUNT(*) FROM ausleihen WHERE status = 'ausgeliehen'")
+        totals['loans'] += c.fetchone()[0] or 0
+        c.execute("""SELECT ad.geraet_id, g.name, COUNT(*)
+                     FROM ausleih_details ad
+                     JOIN ausleihen a ON a.ausleih_id = ad.ausleih_id
+                     JOIN geraete g ON g.id = ad.geraet_id
+                     GROUP BY ad.geraet_id, g.name ORDER BY COUNT(*) DESC LIMIT 10""")
+        for device_id, name, count in c.fetchall():
+            loan_usage[(lager_id, device_id)] = (name, count)
+        c.execute("""SELECT ac.case_id, cs.name, COUNT(*)
+                     FROM ausleih_cases ac
+                     JOIN ausleihen a ON a.ausleih_id = ac.ausleih_id
+                     JOIN cases cs ON cs.id = ac.case_id
+                     GROUP BY ac.case_id, cs.name ORDER BY COUNT(*) DESC LIMIT 10""")
+        for case_id, name, count in c.fetchall():
+            case_loan_usage[(lager_id, case_id)] = (name, count)
+        c.execute('SELECT id, name FROM geraete')
+        device_names.update({(lager_id, row[0]): row[1] for row in c.fetchall()})
+        c.execute('SELECT id, name FROM cases')
+        case_names.update({(lager_id, row[0]): row[1] for row in c.fetchall()})
+        conn.close()
+
+    totals['events'] = len(get_user_events(session['user_id'], admin=is_admin()))
+    event_device_usage, event_case_usage = _event_quantity_map(lager_ids)
+    top_devices = []
+    for (lager_id, device_id), (name, count) in loan_usage.items():
+        event_count, event_quantity = event_device_usage.get((lager_id, device_id), (0, 0))
+        top_devices.append({'name': name, 'lager': get_lager_name(lager_id),
+                            'loans': count, 'events': event_count, 'event_quantity': event_quantity})
+    top_devices.sort(key=lambda item: (-item['loans'], -item['events']))
+    for (lager_id, device_id), (event_count, event_quantity) in event_device_usage.items():
+        if (lager_id, device_id) in loan_usage:
+            continue
+        top_devices.append({'name': device_names.get((lager_id, device_id), f'Gerät #{device_id}'),
+                            'lager': get_lager_name(lager_id), 'loans': 0,
+                            'events': event_count, 'event_quantity': event_quantity})
+    top_devices.sort(key=lambda item: (-item['loans'], -item['events']))
+
+    top_cases = []
+    for (lager_id, case_id), (name, count) in case_loan_usage.items():
+        event_count, _ = event_case_usage.get((lager_id, case_id), (0, 0))
+        top_cases.append({'name': name, 'lager': get_lager_name(lager_id),
+                          'loans': count, 'events': event_count})
+    for (lager_id, case_id), (event_count, _) in event_case_usage.items():
+        if (lager_id, case_id) in case_loan_usage:
+            continue
+        top_cases.append({'name': case_names.get((lager_id, case_id), f'Case #{case_id}'),
+                          'lager': get_lager_name(lager_id), 'loans': 0, 'events': event_count})
+    top_cases.sort(key=lambda item: (-item['loans'], -item['events']))
+    return render_template('statistics.html', title='Statistik', totals=totals,
+                           top_devices=top_devices[:15], top_cases=top_cases[:15])
 
 
 @app.route('/event-requests/<int:request_id>/done', methods=['POST'])
 def event_request_done(request_id):
     if 'user_id' not in session:
         return redirect(url_for('login'))
+    if not is_admin():
+        return redirect(url_for('dashboard'))
     conn = get_users_conn()
     c = conn.cursor()
     c.execute("UPDATE event_requests SET status = 'done' WHERE id = ?", (request_id,))
@@ -1272,8 +1655,8 @@ def event_request():
             errors.append('Ein Kontaktname ist erforderlich.')
         if not email or not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
             errors.append('Eine gültige E-Mail-Adresse ist erforderlich.')
-        if not start_at:
-            errors.append('Ein Beginn ist erforderlich.')
+        if not start_at or not end_at:
+            errors.append('Beginn und Ende sind erforderlich.')
         if start_at and end_at and end_at < start_at:
             errors.append('Das Ende muss nach dem Beginn liegen.')
 
@@ -1413,7 +1796,10 @@ def save_event(event_id, lagers, request_id=None):
     start_at = parse_event_datetime(request.form.get('start_at'))
     end_at = parse_event_datetime(request.form.get('end_at'))
 
-    if start_at and end_at and end_at < start_at:
+    if not start_at or not end_at:
+        flash('Für ein Event sind Beginn und Ende erforderlich.', 'error')
+        return form_redirect()
+    if end_at < start_at:
         flash('Das Event-Ende muss nach dem Beginn liegen.', 'error')
         return form_redirect()
 
@@ -1507,13 +1893,13 @@ def save_event(event_id, lagers, request_id=None):
     for selected_lager_id, device_id, _, requested_quantity in selected_devices:
         device = device_map_by_lager[selected_lager_id][device_id]
         if device['status'] == 'defekt':
-            conflicts.append(f"Gerät „{device['name']}\" ist defekt und wurde nicht eingeplant.")
+            conflicts.append(f"Gerät „{device['name']}\" ist defekt und kann nicht eingeplant werden.")
             conflicting_devices.add((selected_lager_id, device_id))
         elif active_borrow_quantity(selected_lager_id, device_id) + requested_quantity > device['quantity']:
-            conflicts.append(f"Gerät „{device['name']}\" ist derzeit teilweise oder vollständig ausgeliehen; die angeforderte Menge wurde ausgelassen.")
+            conflicts.append(f"Gerät „{device['name']}\" ist derzeit teilweise oder vollständig ausgeliehen.")
             conflicting_devices.add((selected_lager_id, device_id))
         elif event_assignment_conflicts(selected_lager_id, device_id, 'device', start_at, end_at, event_id):
-            conflicts.append(f"Gerät „{device['name']}\" ist bereits in einem zeitlich überschneidenden Event eingeplant und wurde ausgelassen.")
+            conflicts.append(f"Gerät „{device['name']}\" ist bereits für ein anderes Event gebucht, das sich zeitlich überschneidet.")
             conflicting_devices.add((selected_lager_id, device_id))
     for selected_lager_id, case_id in selected_case_ids:
         case_item = next((item for item in cases_by_lager[selected_lager_id] if item['id'] == case_id), None)
@@ -1525,20 +1911,22 @@ def save_event(event_id, lagers, request_id=None):
                              and device_map_by_lager[selected_lager_id][device_id]['status'] == 'defekt']
         if case_item['status'] == 'defekt' or defective_devices:
             if defective_devices:
-                conflicts.append(f"Case „{case_item['name']}\" enthält defekte Geräte ({', '.join(defective_devices)}) und wurde nicht eingeplant.")
+                conflicts.append(f"Case „{case_item['name']}\" enthält defekte Geräte ({', '.join(defective_devices)}).")
             else:
-                conflicts.append(f"Case „{case_item['name']}\" ist defekt und wurde nicht eingeplant.")
+                conflicts.append(f"Case „{case_item['name']}\" ist defekt.")
             conflicting_cases.add((selected_lager_id, case_id))
         elif event_assignment_conflicts(selected_lager_id, case_id, 'case', start_at, end_at, event_id):
-            conflicts.append(f"Case „{case_item['name']}\" ist bereits in einem zeitlich überschneidenden Event eingeplant und wurde ausgelassen.")
+            conflicts.append(f"Case „{case_item['name']}\" ist bereits für ein anderes Event gebucht, das sich zeitlich überschneidet.")
             conflicting_cases.add((selected_lager_id, case_id))
 
-    # Keep the event and all non-conflicting inventory when one selected item
-    # is unavailable, instead of losing the whole submitted form.
-    selected_case_ids = [pair for pair in selected_case_ids if pair not in conflicting_cases]
-    selected_devices = [item for item in selected_devices
-                        if (item[0], item[1]) not in conflicting_devices
-                        and (item[0], item[2]) not in conflicting_cases]
+    if conflicts:
+        flash(f"Das Event wurde nicht gespeichert: {len(conflicts)} Position(en) sind nicht verfügbar.", 'error')
+        for message in conflicts[:8]:
+            flash(message, 'error')
+        if len(conflicts) > 8:
+            flash(f'Weitere {len(conflicts) - 8} Position(en) sind nicht verfügbar.', 'error')
+        conn.close()
+        return form_redirect()
 
     if event_id:
         c.execute("""UPDATE events SET name = ?, organizer = ?, description = ?, lager_id = ?,
@@ -1590,10 +1978,6 @@ def save_event(event_id, lagers, request_id=None):
                                     old_items['cases'] | new_items['cases'])
 
     flash(f'Event „{name}" wurde gespeichert.')
-    for message in conflicts[:8]:
-        flash(message, 'error')
-    if len(conflicts) > 8:
-        flash(f'Weitere {len(conflicts) - 8} nicht verfügbare Position(en) wurden ausgelassen.', 'error')
     return redirect(url_for('event_detail', event_id=event_id))
 
 
@@ -1793,6 +2177,69 @@ def event_material_pdf(event_id):
                      download_name=f"materialliste_event_{event_id}.pdf")
 
 
+@app.route('/events/<int:event_id>/contract', methods=['GET', 'POST'])
+def event_contract_wizard(event_id):
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if not event_can_edit(event_id, session['user_id']):
+        flash('Du hast keine Berechtigung, diesen Vertrag zu erstellen.')
+        return redirect(url_for('event_detail', event_id=event_id))
+
+    conn = get_users_conn()
+    c = conn.cursor()
+    c.execute("SELECT name, organizer FROM events WHERE id = ?", (event_id,))
+    event = c.fetchone()
+    if not event:
+        conn.close()
+        return redirect(url_for('events'))
+    c.execute("SELECT name, email FROM event_contacts WHERE event_id = ? ORDER BY id", (event_id,))
+    contacts = c.fetchall()
+    c.execute("""SELECT contract_type, payment_status, discount, deposit, borrower_name, notes
+                 FROM event_contract_settings WHERE event_id = ?""", (event_id,))
+    setting_row = c.fetchone()
+
+    def number(value):
+        try:
+            return float(str(value or 0).replace(',', '.'))
+        except (TypeError, ValueError):
+            return 0.0
+
+    if request.method == 'POST':
+        contract_type = (request.form.get('contract_type') or 'Verleih').strip()
+        payment_status = (request.form.get('payment_status') or 'verliehen').strip()
+        discount = max(0.0, number(request.form.get('discount')))
+        deposit = max(0.0, number(request.form.get('deposit')))
+        borrower_name = (request.form.get('borrower_name') or '').strip() or None
+        notes = (request.form.get('notes') or '').strip() or None
+        c.execute("""INSERT INTO event_contract_settings
+                     (event_id, contract_type, payment_status, discount, deposit, borrower_name, notes, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+                     ON DUPLICATE KEY UPDATE contract_type = VALUES(contract_type),
+                         payment_status = VALUES(payment_status), discount = VALUES(discount),
+                         deposit = VALUES(deposit), borrower_name = VALUES(borrower_name),
+                         notes = VALUES(notes), updated_at = NOW()""",
+                  (event_id, contract_type, payment_status, discount, deposit, borrower_name, notes))
+        conn.commit()
+        conn.close()
+        if request.form.get('action') == 'save':
+            flash('Vertrags-Einstellungen gespeichert.', 'success')
+            return redirect(url_for('event_contract_wizard', event_id=event_id))
+        return redirect(url_for('event_contract_pdf', event_id=event_id))
+
+    conn.close()
+    settings = {'contract_type': 'Verleih', 'payment_status': 'verliehen', 'discount': 0,
+                'deposit': 0, 'borrower_name': None, 'notes': None}
+    if setting_row:
+        settings.update({'contract_type': setting_row[0] or 'Verleih',
+                         'payment_status': setting_row[1] or 'verliehen',
+                         'discount': setting_row[2] or 0,
+                         'deposit': setting_row[3] or 0,
+                         'borrower_name': setting_row[4], 'notes': setting_row[5]})
+    return render_template('contract_wizard.html', title='Verleihvertrag',
+                           event={'id': event_id, 'name': event[0], 'organizer': event[1]},
+                           contacts=contacts, settings=settings)
+
+
 @app.route('/events/<int:event_id>/contract.pdf')
 def event_contract_pdf(event_id):
     if 'user_id' not in session:
@@ -1817,27 +2264,41 @@ def event_contract_pdf(event_id):
     selected_cases = c.fetchall()
     c.execute("SELECT lager_id, device_id, case_id, quantity FROM event_devices WHERE event_id = ?", (event_id,))
     selected_devices = c.fetchall()
+    c.execute("""SELECT contract_type, payment_status, discount, deposit, borrower_name, notes
+                 FROM event_contract_settings WHERE event_id = ?""", (event_id,))
+    setting_row = c.fetchone()
     conn.close()
+    settings = {'contract_type': 'Verleih', 'payment_status': 'verliehen', 'discount': 0,
+                'deposit': 0, 'borrower_name': None, 'notes': None}
+    if setting_row:
+        settings.update({'contract_type': setting_row[0] or 'Verleih',
+                         'payment_status': setting_row[1] or 'verliehen',
+                         'discount': setting_row[2] or 0,
+                         'deposit': setting_row[3] or 0,
+                         'borrower_name': setting_row[4], 'notes': setting_row[5]})
 
     lager_names = [get_lager_name(lager_id) for lager_id in lager_ids]
     rows = [['Pos.', 'Bezeichnung', 'IDs / Barcodes', 'Case / Koffer / Rack', 'Menge']]
     position = 0
-    device_groups = {}
+    case_entries = {}
+    standalone_groups = {}
     for lager_id in lager_ids:
         create_warehouse_db(lager_id)
         warehouse_conn = get_db_connection(lager_id)
         wc = warehouse_conn.cursor()
-        wc.execute("SELECT id, name, case_type FROM cases")
-        case_lookup = {row[0]: {'name': row[1], 'type': row[2] or 'Case'} for row in wc.fetchall()}
+        wc.execute("SELECT id, barcode, name, case_type FROM cases")
+        case_lookup = {row[0]: {'barcode': row[1], 'name': row[2], 'type': row[3] or 'Case'}
+                       for row in wc.fetchall()}
         for case_lager, case_id in selected_cases:
             if case_lager != lager_id:
                 continue
-            wc.execute("SELECT barcode, name, case_type FROM cases WHERE id = ?", (case_id,))
-            case_row = wc.fetchone()
-            if case_row:
-                position += 1
-                rows.append([str(position), f"{case_row[2] or 'Case'}: {case_row[1]}",
-                             case_row[0] or str(case_id), '—', '1'])
+            case_info = case_lookup.get(case_id)
+            if case_info:
+                case_entries[(lager_id, case_id)] = {
+                    'label': f"{case_info['type']}: {case_info['name']}",
+                    'ids': case_info['barcode'] or str(case_id),
+                    'children': {},
+                }
         for device_lager, device_id, case_id, quantity in selected_devices:
             if device_lager != lager_id:
                 continue
@@ -1845,26 +2306,37 @@ def event_contract_pdf(event_id):
             device_row = wc.fetchone()
             if not device_row:
                 continue
-            case_info = case_lookup.get(case_id)
-            case_label = f"{case_info.get('type') or 'Case'}: {case_info.get('name')}" if case_info else '—'
-            group_key = (lager_id, device_row[1], case_label)
-            group = device_groups.setdefault(group_key, {'barcodes': [], 'quantity': 0})
-            group['barcodes'].append(device_row[0] or str(device_id))
+            barcode = device_row[0] or str(device_id)
+            if case_id and (lager_id, case_id) in case_entries:
+                children = case_entries[(lager_id, case_id)]['children']
+                group = children.setdefault(device_row[1], {'barcodes': [], 'quantity': 0})
+            else:
+                group = standalone_groups.setdefault((lager_id, device_row[1]), {'barcodes': [], 'quantity': 0})
+            group['barcodes'].append(barcode)
             group['quantity'] += quantity or 1
         warehouse_conn.close()
 
-    for (_, name, case_label), group in device_groups.items():
+    for entry in case_entries.values():
         position += 1
-        rows.append([str(position), name, ', '.join(map(str, group['barcodes'])), case_label,
+        rows.append([str(position), entry['label'], entry['ids'], '—', '1'])
+        for name, group in entry['children'].items():
+            rows.append(['', f"↳ {name}", ', '.join(map(str, group['barcodes'])), '', str(group['quantity'])])
+    for (_, name), group in standalone_groups.items():
+        position += 1
+        rows.append([str(position), name, ', '.join(map(str, group['barcodes'])), '—',
                      str(group['quantity'])])
 
     def esc(value):
         return str(value or '').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 
-    borrower = event[1] or (contacts[0][0] if contacts else event[6]) or '—'
+    borrower = settings['borrower_name'] or event[1] or (contacts[0][0] if contacts else event[6]) or '—'
     lender = ', '.join(name for name in lager_names if name) or 'DMS Lagersystem'
     event_period = f"{event[4] or 'nicht festgelegt'} bis {event[5] or 'offen'}"
     contact_text = ', '.join(name for name, _ in contacts) or '—'
+    conditions = (f"<b>Vertragstyp:</b> {esc(settings['contract_type'])} &nbsp; "
+                  f"<b>Status:</b> {esc(settings['payment_status'])} &nbsp; "
+                  f"<b>Rabatt:</b> {settings['discount']:g} % &nbsp; "
+                  f"<b>Kaution:</b> {settings['deposit']:g} €")
 
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle('ContractTitle', parent=styles['Title'], fontSize=20, leading=24,
@@ -1883,6 +2355,7 @@ def event_contract_pdf(event_id):
         Paragraph(f"<b>Entleiher:</b> {esc(borrower)}", body_style),
         Paragraph(f"<b>Zeitraum:</b> {esc(event_period)}", body_style),
         Paragraph(f"<b>Kontaktpersonen:</b> {esc(contact_text)}", body_style),
+        Paragraph(conditions, body_style),
         Spacer(1, 8),
         Paragraph('1. Vertragsgegenstand', heading_style),
         Paragraph('Der Verleiher überlässt dem Entleiher die nachfolgend aufgeführten Geräte und '
@@ -1917,6 +2390,7 @@ def event_contract_pdf(event_id):
         Paragraph('4. Sonstiges', heading_style),
         Paragraph('Änderungen und Ergänzungen dieses Vertrags bedürfen der Schriftform. Sollten einzelne '
                   'Regelungen unwirksam sein, bleibt die Wirksamkeit der übrigen Regelungen unberührt.', body_style),
+        Paragraph(f"<b>Hinweise:</b> {esc(settings['notes']) or '—'}", body_style),
         Spacer(1, 20),
         Paragraph(f"Ort, Datum: ______________________________    {esc(datetime.now().strftime('%d.%m.%Y'))}", body_style),
         Spacer(1, 24),
@@ -1962,7 +2436,14 @@ def event_attachment_upload(event_id):
         flash('Die Datei darf maximal 20 MB groß sein.')
         return redirect(url_for('event_detail', event_id=event_id))
 
-    mimetype = upload.mimetype or 'application/octet-stream'
+    mimetype = {
+        '.pdf': 'application/pdf',
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.webp': 'image/webp',
+        '.gif': 'image/gif',
+    }[extension]
     conn = get_users_conn()
     c = conn.cursor()
     c.execute("""INSERT INTO event_attachments (event_id, filename, mimetype, data, uploaded_by)
@@ -1991,7 +2472,7 @@ def event_attachment(event_id, attachment_id):
     if not row:
         return '', 404
     return send_file(BytesIO(row[2]), mimetype=row[1] or 'application/octet-stream',
-                     as_attachment=False, download_name=row[0])
+                     as_attachment=True, download_name=row[0])
 
 
 @app.route('/events/<int:event_id>/attachments/<int:attachment_id>/delete', methods=['POST'])
@@ -2245,6 +2726,8 @@ def devices():
     c.execute("SELECT DISTINCT lagerort FROM geraete WHERE lagerort IS NOT NULL AND lagerort != '' ORDER BY lagerort")
     lagerorte = [row[0] for row in c.fetchall()]
     dmx_profiles = {device[0]: _decode_dmx_channel_map(device[19]) for device in devices_list if device[19]}
+    c.execute("SELECT device_id, name FROM device_dmx_profiles WHERE is_active = 1")
+    dmx_profile_names = {row[0]: row[1] for row in c.fetchall()}
     conn.close()
     
     return render_template('devices.html', title="Geräte", devices=devices_list,
@@ -2252,7 +2735,7 @@ def devices():
                          search=search, status_filters=status_filters,
                          art_filters=art_filters, klasse_filters=klasse_filters,
                          sort_by=sort_by, group_by=group_by, instrumentenarten=instrumentenarten, lagerorte=lagerorte,
-                         dmx_profiles=dmx_profiles)
+                         dmx_profiles=dmx_profiles, dmx_profile_names=dmx_profile_names)
 
 @app.route('/devices/group_edit', methods=['GET', 'POST'])
 def group_edit_devices():
@@ -2298,7 +2781,6 @@ def group_edit_devices():
         mietpreis = read_group_price('mietpreis')
         status_mode = request.form.get('status') or ''
 
-        backup_db(session['current_lager'], 'before_group_edit_device')
         for device in devices:
             name = submitted_name or device[1]
             c.execute("""UPDATE geraete SET name = ?, lagerplatz = ?, lagerort = ?, beschreibung = ?,
@@ -2309,7 +2791,6 @@ def group_edit_devices():
             if status_mode in DEVICE_MANUAL_STATUSES:
                 c.execute("UPDATE geraete SET status = ? WHERE id = ?", (status_mode, device[0]))
         conn.commit()
-        backup_db(session['current_lager'], 'after_group_edit_device')
         for device in devices:
             if status_mode == 'verfügbar':
                 update_device_status(session['current_lager'], device[0])
@@ -2322,6 +2803,92 @@ def group_edit_devices():
     conn.close()
     return render_template('group_edit.html', title="Gerätegruppe bearbeiten", devices=devices,
                            instrumentenarten=instrumentenarten, device_ids=','.join(str(d[0]) for d in devices))
+
+
+@app.route('/devices/<int:device_id>/dmx', methods=['GET', 'POST'])
+def device_dmx_profiles(device_id):
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if 'current_lager' not in session:
+        return redirect(url_for('dashboard'))
+    create_warehouse_db(session['current_lager'])
+    conn = get_db_connection(session['current_lager'])
+    c = conn.cursor()
+    c.execute("SELECT name FROM geraete WHERE id = ?", (device_id,))
+    device = c.fetchone()
+    if not device:
+        conn.close()
+        return redirect(url_for('devices'))
+
+    if request.method == 'POST':
+        action = request.form.get('action')
+        profile_id = request.form.get('profile_id', type=int)
+        profile_name = (request.form.get('profile_name') or '').strip()[:100]
+        try:
+            channel_map = _parse_dmx_channel_map(request.form)
+        except ValueError as exc:
+            flash(str(exc), 'error')
+            conn.close()
+            return redirect(url_for('device_dmx_profiles', device_id=device_id))
+
+        if action == 'add_profile':
+            if not profile_name:
+                flash('Bitte einen Profilnamen angeben.', 'error')
+            else:
+                c.execute("SELECT id FROM device_dmx_profiles WHERE device_id = ? AND name = ?",
+                          (device_id, profile_name))
+                if c.fetchone():
+                    flash('Ein Profil mit diesem Namen existiert bereits.', 'error')
+                else:
+                    c.execute("""INSERT INTO device_dmx_profiles (device_id, name, channels, is_active)
+                                 VALUES (?, ?, ?, 0)""", (device_id, profile_name, channel_map))
+                    flash('DMX-Profil hinzugefügt.', 'success')
+        elif action == 'save_profile' and profile_id:
+            c.execute("""UPDATE device_dmx_profiles SET name = ?, channels = ?
+                         WHERE id = ? AND device_id = ?""",
+                      (profile_name or 'Profil', channel_map, profile_id, device_id))
+            c.execute("""SELECT channels FROM device_dmx_profiles
+                         WHERE id = ? AND device_id = ? AND is_active = 1""", (profile_id, device_id))
+            active = c.fetchone()
+            if active:
+                c.execute("UPDATE geraete SET dmx_belegung = ? WHERE id = ?", (active[0], device_id))
+            flash('DMX-Profil gespeichert.', 'success')
+        elif action == 'activate' and profile_id:
+            c.execute("UPDATE device_dmx_profiles SET is_active = 0 WHERE device_id = ?", (device_id,))
+            c.execute("""UPDATE device_dmx_profiles SET is_active = 1
+                         WHERE id = ? AND device_id = ?""", (profile_id, device_id))
+            c.execute("""SELECT channels FROM device_dmx_profiles
+                         WHERE id = ? AND device_id = ?""", (profile_id, device_id))
+            active = c.fetchone()
+            if active:
+                c.execute("UPDATE geraete SET dmx_belegung = ? WHERE id = ?", (active[0], device_id))
+            flash('Aktives DMX-Profil geändert.', 'success')
+        elif action == 'delete' and profile_id:
+            c.execute("""SELECT is_active FROM device_dmx_profiles
+                         WHERE id = ? AND device_id = ?""", (profile_id, device_id))
+            old = c.fetchone()
+            c.execute("DELETE FROM device_dmx_profiles WHERE id = ? AND device_id = ?", (profile_id, device_id))
+            if old and old[0]:
+                c.execute("""SELECT id, channels FROM device_dmx_profiles
+                             WHERE device_id = ? ORDER BY id LIMIT 1""", (device_id,))
+                next_profile = c.fetchone()
+                if next_profile:
+                    c.execute("UPDATE device_dmx_profiles SET is_active = 1 WHERE id = ?", (next_profile[0],))
+                    c.execute("UPDATE geraete SET dmx_belegung = ? WHERE id = ?", (next_profile[1], device_id))
+                else:
+                    c.execute("UPDATE geraete SET dmx_belegung = NULL WHERE id = ?", (device_id,))
+            flash('DMX-Profil gelöscht.', 'success')
+        conn.commit()
+        conn.close()
+        return redirect(url_for('device_dmx_profiles', device_id=device_id))
+
+    c.execute("""SELECT id, name, channels, is_active FROM device_dmx_profiles
+                 WHERE device_id = ? ORDER BY is_active DESC, id""", (device_id,))
+    profiles = [{'id': row[0], 'name': row[1], 'channels': _decode_dmx_channel_map(row[2]),
+                 'is_active': bool(row[3])} for row in c.fetchall()]
+    conn.close()
+    return render_template('device_dmx.html', title='DMX-Profile', device={'id': device_id, 'name': device[0]},
+                           profiles=profiles)
 
 
 @app.route('/add_device', methods=['GET', 'POST'])
@@ -2364,7 +2931,6 @@ def add_device():
         conn = get_db_connection(session['current_lager'])
         c = conn.cursor()
 
-        backup_db(session['current_lager'], 'before_add_device')
 
         def insert_device(stock_quantity):
             while True:
@@ -2380,6 +2946,8 @@ def add_device():
                       (name, barcode, lagerplatz, beschreibung, seriennummer, modell, instrumentenart,
                        kaufdatum, preis, stock_quantity, hersteller, lagerort, mietpreis,
                        dmx_belegung, bild_mimetype, bild_daten))
+            if dmx_belegung:
+                _sync_default_dmx_profile(conn, c.lastrowid, dmx_belegung)
 
         if individual_qr:
             for _ in range(quantity):
@@ -2387,7 +2955,6 @@ def add_device():
         else:
             insert_device(quantity)
         conn.commit()
-        backup_db(session['current_lager'], 'after_add_device')
         conn.close()
         return redirect(url_for('devices'))
     
@@ -2469,18 +3036,18 @@ def edit_device(device_id):
         else:
             beschreibung = current_beschreibung
 
-        backup_db(session['current_lager'], 'before_edit_device')
         status = 'defekt' if requested_status == 'defekt' else 'verfügbar'
         c.execute("""UPDATE geraete SET name = ?, barcode = ?, lagerplatz = ?, beschreibung = ?, seriennummer = ?,
                      modell = ?, instrumentenart = ?, inventarnummer = ?, kaufdatum = ?, preis = ?, quantity = ?,
                      hersteller = ?, status = ?, lagerort = ?, mietpreis = ?, dmx_universum = ?,
                      dmx_startadresse = ?, dmx_kanaele = ?, dmx_belegung = ?, bild_mimetype = ?, bild_daten = ? WHERE id = ?""",
-                  (name, barcode, lagerplatz, beschreibung, seriennummer, modell, instrumentenart,
-                   inventarnummer, kaufdatum, preis, quantity, hersteller, status, lagerort,
-                   mietpreis, device[16], device[17], device[18], dmx_belegung,
-                   bild_mimetype, bild_daten, device_id))
+                   (name, barcode, lagerplatz, beschreibung, seriennummer, modell, instrumentenart,
+                    inventarnummer, kaufdatum, preis, quantity, hersteller, status, lagerort,
+                    mietpreis, device[16], device[17], device[18], dmx_belegung,
+                    bild_mimetype, bild_daten, device_id))
+        if dmx_belegung:
+            _sync_default_dmx_profile(conn, device_id, dmx_belegung)
         conn.commit()
-        backup_db(session['current_lager'], 'after_edit_device')
         if requested_status != 'defekt':
             update_device_status(session['current_lager'], device_id)
         conn.close()
@@ -2534,24 +3101,26 @@ def delete_device(device_id):
     
     conn = get_db_connection(session['current_lager'])
     c = conn.cursor()
-    backup_db(session['current_lager'], 'before_delete_device')
     c.execute("DELETE FROM geraete WHERE id = ?", (device_id,))
     conn.commit()
-    backup_db(session['current_lager'], 'after_delete_device')
     conn.close()
     return redirect(url_for('devices'))
 
 
-@app.route('/admin/regenerate_missing_slips')
+@app.route('/admin/regenerate_missing_slips', methods=['POST'])
 def admin_regenerate_missing_slips():
+    if 'user_id' not in session or not is_admin():
+        return redirect(url_for('dashboard'))
     if 'current_lager' not in session:
         return redirect(url_for('dashboard'))
     result = regenerate_missing_borrow_pdfs()
     flash(result['message'], 'success' if result['success'] else 'error')
     return redirect(url_for('borrow'))
 
-@app.route('/admin/download_all_slips')
+@app.route('/admin/download_all_slips', methods=['POST'])
 def admin_download_all_slips():
+    if 'user_id' not in session or not is_admin():
+        return redirect(url_for('dashboard'))
     return get_all_borrows()
 
 @app.route('/borrow_success/<ausleih_id>')
@@ -2976,7 +3545,10 @@ def regenerate_missing_borrow_pdfs():
     
     generated = 0
     for ausleih_id in borrow_ids:
-        pdf_path = pdf_dir / f"ausleihe_{ausleih_id}.pdf"
+        safe_id = secure_filename(str(ausleih_id))
+        if not safe_id or safe_id != str(ausleih_id):
+            continue
+        pdf_path = pdf_dir / f"ausleihe_{safe_id}.pdf"
         
         # Generate PDF
         c.execute("""SELECT a.ausleih_id, a.mitarbeiter_name, a.datum, a.email, a.klasse
@@ -3244,10 +3816,67 @@ def borrow():
                 if not barcode:
                     continue
 
+                c.execute("SELECT id, name, barcode, status FROM cases WHERE barcode = ?", (barcode,))
+                case_row = c.fetchone()
                 c.execute("SELECT id, name, barcode, quantity, status FROM geraete WHERE barcode = ?", (barcode,))
                 device = c.fetchone()
 
-                if device:
+                if case_row:
+                    case_id, case_name, case_barcode, case_status = case_row
+                    if case_status == 'defekt':
+                        error_messages.append(f"Case '{case_name}' ist als defekt markiert und kann nicht ausgeliehen werden.")
+                        continue
+                    if case_status == 'zugewiesen':
+                        error_messages.append(f"Case '{case_name}' ist einem Event zugewiesen und aktuell nicht ausleihbar.")
+                        continue
+                    c.execute("""SELECT COUNT(*) FROM ausleih_cases ac
+                                 JOIN ausleihen a ON ac.ausleih_id = a.ausleih_id
+                                 WHERE ac.case_id = ? AND a.status = 'ausgeliehen'""", (case_id,))
+                    if c.fetchone()[0]:
+                        error_messages.append(f"Case '{case_name}' ist bereits ausgeliehen.")
+                        continue
+
+                    c.execute("""SELECT g.id, g.name, g.barcode, g.quantity, g.status
+                                 FROM case_devices cd JOIN geraete g ON g.id = cd.geraet_id
+                                 WHERE cd.case_id = ? ORDER BY g.name""", (case_id,))
+                    contained = c.fetchall()
+                    blocked = []
+                    missing = []
+                    for g_id, g_name, _, g_max, g_status in contained:
+                        if g_status == 'defekt' or g_status == 'zugewiesen':
+                            blocked.append(f"{g_name} ({g_status})")
+                            continue
+                        c.execute("""SELECT COALESCE(SUM(ad.quantity), 0)
+                                     FROM ausleih_details ad JOIN ausleihen a ON ad.ausleih_id = a.ausleih_id
+                                     WHERE ad.geraet_id = ? AND a.status = 'ausgeliehen'""", (g_id,))
+                        if (c.fetchone()[0] or 0) >= (g_max or 1):
+                            missing.append(g_name)
+                    if blocked:
+                        error_messages.append(f"Case '{case_name}' enthält nicht ausleihbare Geräte: {', '.join(blocked)}.")
+                        continue
+                    if missing:
+                        error_messages.append(f"Case '{case_name}' enthält bereits ausgeliehene Geräte: {', '.join(missing)}.")
+                        continue
+
+                    if any(d.get('kind') == 'case' and d['id'] == case_id for d in session['borrow_list']):
+                        error_messages.append(f"Case '{case_name}' ist bereits in der Ausleihliste.")
+                        continue
+
+                    session['borrow_list'].append({
+                        'kind': 'case', 'id': case_id, 'name': case_name,
+                        'barcode': case_barcode, 'quantity': 1, 'max_quantity': 1
+                    })
+                    for g_id, g_name, g_barcode, g_max, _ in contained:
+                        if any(d.get('kind') == 'device' and d['id'] == g_id for d in session['borrow_list']):
+                            continue
+                        session['borrow_list'].append({
+                            'kind': 'device', 'id': g_id, 'name': g_name,
+                            'barcode': g_barcode, 'quantity': 1,
+                            'max_quantity': g_max or 1, 'case_id': case_id
+                        })
+                    session.modified = True
+                    added_units += 1 + len(contained)
+                elif device:
                     device_id, name, barcode_val, max_quantity, device_status = device
                     if device_status == 'defekt':
                         error_messages.append(f"Gerät '{name}' ist als defekt markiert und kann nicht ausgeliehen werden.")
@@ -3255,7 +3884,6 @@ def borrow():
                     if device_status == 'zugewiesen':
                         error_messages.append(f"Gerät '{name}' ist einem Event zugewiesen und aktuell nicht ausleihbar.")
                         continue
-                    # Check how many are already borrowed
                     c.execute("SELECT SUM(ad.quantity) FROM ausleih_details ad JOIN ausleihen a ON ad.ausleih_id = a.ausleih_id WHERE ad.geraet_id = ? AND a.status = 'ausgeliehen'", (device_id,))
                     already_borrowed = c.fetchone()[0] or 0
                     available = max_quantity - already_borrowed
@@ -3264,7 +3892,7 @@ def borrow():
                         error_messages.append(f"Gerät '{name}' ist nicht mehr verfügbar (alle {max_quantity} Exemplare ausgeliehen).")
                         continue
 
-                    existing = next((d for d in session['borrow_list'] if d['id'] == device_id), None)
+                    existing = next((d for d in session['borrow_list'] if d.get('kind') != 'case' and d['id'] == device_id), None)
                     if existing:
                         room = available - existing['quantity']
                         if room <= 0:
@@ -3280,8 +3908,8 @@ def borrow():
                     else:
                         add_qty = min(requested_quantity, available)
                         session['borrow_list'].append({
-                            'id': device_id, 'name': name, 'barcode': barcode_val,
-                            'quantity': add_qty,
+                            'kind': 'device', 'id': device_id, 'name': name,
+                            'barcode': barcode_val, 'quantity': add_qty,
                             'max_quantity': available
                         })
                         session.modified = True
@@ -3289,7 +3917,7 @@ def borrow():
                         if add_qty < requested_quantity:
                             error_messages.append(f"Nur {add_qty} von {requested_quantity} Exemplar(en) für '{name}' verfügbar.")
                 else:
-                    error_messages.append(f"Gerät mit Barcode '{barcode}' nicht gefunden.")
+                    error_messages.append(f"Gerät oder Case mit Barcode '{barcode}' nicht gefunden.")
 
             conn.close()
 
@@ -3315,7 +3943,6 @@ def borrow():
                 ausleih_id = generate_random_id(4)
                 
                 # BACKUP VOR dem Öffnen der Connection
-                backup_db(session['current_lager'], 'before_borrow')
                 
                 conn = get_db_connection(session['current_lager'])
                 c = conn.cursor()
@@ -3324,23 +3951,29 @@ def borrow():
                           (ausleih_id, borrower_id, borrower_name, 'N/A',
                            datetime.now().strftime('%Y-%m-%d %H:%M:%S'), ausleih_id, email, klasse))
                 
-                for device in session['borrow_list']:
-                    c.execute("INSERT INTO ausleih_details (ausleih_id, geraet_id, geraet_barcode, quantity) VALUES (?, ?, ?, ?)",
-                              (ausleih_id, device['id'], device['barcode'], device['quantity']))
-                    update_device_status(session['current_lager'], device['id'], conn)
-                
+                for item in session['borrow_list']:
+                    if item.get('kind') == 'case':
+                        c.execute("""INSERT INTO ausleih_cases (ausleih_id, case_id, barcode, quantity)
+                                     VALUES (?, ?, ?, ?)""",
+                                  (ausleih_id, item['id'], item['barcode'], item.get('quantity', 1)))
+                        c.execute("UPDATE cases SET status = 'ausgeliehen' WHERE id = ?", (item['id'],))
+                    else:
+                        c.execute("INSERT INTO ausleih_details (ausleih_id, geraet_id, geraet_barcode, quantity) VALUES (?, ?, ?, ?)",
+                                  (ausleih_id, item['id'], item['barcode'], item['quantity']))
+                        update_device_status(session['current_lager'], item['id'], conn)
+
                 conn.commit()
                 conn.close()
                 
                 # BACKUP NACH dem Schließen der Connection
-                backup_db(session['current_lager'], 'after_borrow')
                 
                 session['borrow_list'] = []
                 session.modified = True
                 return redirect(url_for('borrow_success', ausleih_id=ausleih_id))
     
     borrow_list = session.get('borrow_list', [])
-    return render_template('borrow.html', title="Ausleihen", borrow_list=borrow_list, system_type=system_type)
+    return render_template('borrow.html', title="Ausleihen", borrow_list=borrow_list,
+                           system_type=system_type, is_admin=is_admin())
 
 @app.route('/return', methods=['GET', 'POST'])
 def return_devices():
@@ -3356,9 +3989,7 @@ def return_devices():
         elif 'complete_return' in request.form:
             ausleih_id = request.form['ausleih_id']
             device_ids = request.form.getlist('return_devices')
-            
-            # BACKUP VOR dem Öffnen der Connection
-            backup_db(session['current_lager'], 'before_return')
+            case_ids = request.form.getlist('return_cases')
             
             conn = get_db_connection(session['current_lager'])
             c = conn.cursor()
@@ -3366,9 +3997,14 @@ def return_devices():
             for device_id in device_ids:
                 c.execute("DELETE FROM ausleih_details WHERE ausleih_id = ? AND geraet_id = ?", (ausleih_id, device_id))
                 update_device_status(session['current_lager'], device_id, conn)
+            for case_id in case_ids:
+                c.execute("DELETE FROM ausleih_cases WHERE ausleih_id = ? AND case_id = ?", (ausleih_id, case_id))
+                refresh_case_status(session['current_lager'], case_id, conn)
             
             c.execute("SELECT COUNT(*) FROM ausleih_details WHERE ausleih_id = ?", (ausleih_id,))
             remaining = c.fetchone()[0]
+            c.execute("SELECT COUNT(*) FROM ausleih_cases WHERE ausleih_id = ?", (ausleih_id,))
+            remaining += c.fetchone()[0]
             if remaining == 0:
                 c.execute("UPDATE ausleihen SET status = 'zurückgegeben' WHERE ausleih_id = ?", (ausleih_id,))
             
@@ -3376,12 +4012,12 @@ def return_devices():
             conn.close()
             
             # BACKUP NACH dem Schließen der Connection
-            backup_db(session['current_lager'], 'after_return')
             
             return redirect(url_for('return_devices'))
     
     qr_code = request.args.get('qr')
     devices_to_return = []
+    cases_to_return = []
     
     my_borrowed_devices = []
     if system_type == 'personal' and 'user_id' in session:
@@ -3414,10 +4050,24 @@ def return_devices():
                          WHERE g.barcode = ? AND a.status = 'ausgeliehen'""", (qr_code,))
         
         devices_to_return = c.fetchall()
+        if system_type == 'personal':
+            c.execute("""SELECT cs.id, cs.name, cs.barcode, ac.ausleih_id
+                         FROM cases cs
+                         JOIN ausleih_cases ac ON cs.id = ac.case_id
+                         JOIN ausleihen a ON ac.ausleih_id = a.ausleih_id
+                         WHERE a.rueckgabe_qr = ? AND a.status = 'ausgeliehen'""", (qr_code,))
+        else:
+            c.execute("""SELECT cs.id, cs.name, cs.barcode, ac.ausleih_id
+                         FROM cases cs
+                         JOIN ausleih_cases ac ON cs.id = ac.case_id
+                         JOIN ausleihen a ON ac.ausleih_id = a.ausleih_id
+                         WHERE cs.barcode = ? AND a.status = 'ausgeliehen'""", (qr_code,))
+        cases_to_return = c.fetchall()
         conn.close()
     
     return render_template('return.html', title="Zurückgeben", 
-                         devices_to_return=devices_to_return, 
+                         devices_to_return=devices_to_return,
+                         cases_to_return=cases_to_return,
                          my_borrowed_devices=my_borrowed_devices,
                          system_type=system_type)
 
@@ -3538,13 +4188,15 @@ def inventory():
     c.execute("SELECT DISTINCT lagerort FROM geraete WHERE lagerort IS NOT NULL AND lagerort != '' ORDER BY lagerort")
     lagerorte = [row[0] for row in c.fetchall()]
     dmx_profiles = {device[0]: _decode_dmx_channel_map(device[21]) for device in devices_list if device[21]}
+    c.execute("SELECT device_id, name FROM device_dmx_profiles WHERE is_active = 1")
+    dmx_profile_names = {row[0]: row[1] for row in c.fetchall()}
     conn.close()
     
     return render_template('inventory.html', title="Inventar", devices=devices_list, grouped_devices=grouped_devices,
                          search=search, status_filters=status_filters,
                          art_filters=art_filters, klasse_filters=klasse_filters,
                          sort_by=sort_by, group_by=group_by, instrumentenarten=instrumentenarten, lagerorte=lagerorte,
-                         dmx_profiles=dmx_profiles)
+                         dmx_profiles=dmx_profiles, dmx_profile_names=dmx_profile_names)
 
 @app.route('/borrow/update_quantity', methods=['POST'])
 def update_borrow_quantity():
@@ -3575,17 +4227,31 @@ def update_borrow_quantity():
             quantity = available
             flash(f"Nur {available} Exemplar(e) für '{name}' verfügbar.", "error")
         for item in session.get('borrow_list', []):
-            if item['id'] == device_id:
+            if item.get('kind') != 'case' and item['id'] == device_id:
                 item['quantity'] = quantity
                 item['max_quantity'] = available
                 session.modified = True
                 break
     return redirect(url_for('borrow'))
 
-@app.route('/remove_from_borrow/<int:device_id>')
-def remove_from_borrow(device_id):
+@app.route('/remove_from_borrow/<int:item_id>')
+def remove_from_borrow(item_id):
     if 'borrow_list' in session:
-        session['borrow_list'] = [d for d in session['borrow_list'] if d['id'] != device_id]
+        kind = request.args.get('kind', 'device')
+        removed_case_id = None
+        if kind == 'case':
+            for item in session['borrow_list']:
+                if item.get('kind') == 'case' and item['id'] == item_id:
+                    removed_case_id = item_id
+                    break
+        session['borrow_list'] = [
+            item for item in session['borrow_list']
+            if not (
+                (kind == 'case' and item.get('kind') == 'case' and item['id'] == item_id)
+                or (kind != 'case' and item.get('kind') != 'case' and item['id'] == item_id)
+                or (removed_case_id is not None and item.get('case_id') == removed_case_id)
+            )
+        ]
         session.modified = True
     return redirect(url_for('borrow'))
 
@@ -3620,6 +4286,8 @@ def edit_lager(lager_id):
         if session['user_id'] not in access_users:
             access_users.append(session['user_id'])
         system_type = request.form.get('system_type', 'personal')
+        if system_type not in SYSTEM_TYPES:
+            system_type = 'personal'
         c.execute("UPDATE lager SET name = ?, access_users = ?, system_type = ? WHERE id = ?",
                   (name, ','.join(access_users), system_type, lager_id))
         conn.commit()
@@ -3782,8 +4450,8 @@ def export():
         table._tbl.tblPr.append(table_borders)
         cell_margins = parse_xml(
             r'<w:tblCellMar xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-            r'<w:top w:w="57" w:type="dxa"/><w:left w:w="57" w:type="dxa"/>'
-            r'<w:bottom w:w="57" w:type="dxa"/><w:right w:w="57" w:type="dxa"/>'
+            r'<w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/>'
+            r'<w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/>'
             r'</w:tblCellMar>'
         )
         table._tbl.tblPr.append(cell_margins)
@@ -3793,6 +4461,15 @@ def export():
         def label_text(value, limit):
             text = str(value or '').strip()
             return text if len(text) <= limit else text[:limit - 3].rstrip() + '...'
+
+        word_weight_conn = get_db_connection(session['current_lager'])
+        word_weight_cursor = word_weight_conn.cursor()
+        word_weight_cursor.execute("""SELECT cd.geraet_id, c.gewicht
+                                      FROM case_devices cd
+                                      JOIN cases c ON c.id = cd.case_id
+                                      WHERE c.gewicht IS NOT NULL""")
+        word_weights = {row[0]: row[1] for row in word_weight_cursor.fetchall()}
+        word_weight_conn.close()
 
         for offset in range(0, len(devices_list), 3):
             row = table.add_row()
@@ -3812,9 +4489,12 @@ def export():
                 name_run = paragraph.add_run(label_text(device[1] or 'Gerät', 34))
                 name_run.bold = True
                 name_run.font.size = Pt(9)
+                weight = word_weights.get(device[0])
+                weight_value = f"{weight:g} kg" if weight is not None else '-'
                 details_run = paragraph.add_run(
                     f"\nID: {device[0]} | {label_text(device[2] or '', 24)}"
                     f"\nRaum: {label_text(device[19] or '-', 16)} | Platz: {label_text(device[3] or '-', 16)}"
+                    f"\nGewicht: {label_text(weight_value, 12)}"
                 )
                 details_run.font.size = Pt(7.5)
 
@@ -3826,10 +4506,8 @@ def export():
 
     elif format_type == 'word':
         doc = Document()
-        doc.add_heading('Geräte Export', 0)
 
-        headers = ['ID', 'Name', 'Barcode', 'Lagerort / Raum', 'Lagerplatz',
-                   'Kategorie', 'Modell', 'Seriennummer', 'Anzahl', 'Status']
+        headers = ['ID', 'Name', 'Barcode', 'Lagerort / Raum', 'Lagerplatz', 'Anzahl', 'Status']
         table = doc.add_table(rows=1, cols=len(headers))
         table.style = 'Table Grid'
         hdr_cells = table.rows[0].cells
@@ -3839,7 +4517,7 @@ def export():
         for device in devices_list:
             row_cells = table.add_row().cells
             values = [device[0], device[1], device[2], device[19], device[3],
-                      device[8], device[7], device[6], device[12] or 1, device[4]]
+                      device[12] or 1, device[4]]
             for cell, value in zip(row_cells, values):
                 cell.text = '' if value is None else str(value)
 
@@ -4134,10 +4812,20 @@ def save_layout():
     if 'current_lager' not in session:
         return jsonify({'error': 'No warehouse selected'}), 400
     
-    data = request.json
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Ungültige Layout-Daten'}), 400
     label_id = data.get('label_id')
-    label_name = data.get('name', 'Unbenannt')
-    layout_data = json.dumps(data.get('layout', {}))
+    label_name = str(data.get('name', 'Unbenannt'))[:200]
+    layout = data.get('layout')
+    if not isinstance(layout, dict) or not isinstance(layout.get('fields', []), list):
+        return jsonify({'error': 'Ungültiges Layout'}), 400
+    for field in layout.get('fields', []):
+        if isinstance(field, dict) and isinstance(field.get('text'), str):
+            field['text'] = field['text'][:200]
+    layout_data = json.dumps(layout, ensure_ascii=False)
+    if len(layout_data) > 200_000:
+        return jsonify({'error': 'Layout zu groß'}), 400
     
     conn = get_db_connection(session['current_lager'])
     c = conn.cursor()
@@ -4248,10 +4936,12 @@ def info():
                          device_info=device_info, borrow_info=borrow_info,
                          searched=searched, searched_code=searched_code)
 
-@app.route('/update')
+@app.route('/update', methods=['POST'])
 def update():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
+    if 'user_id' not in session or not is_admin():
+        return redirect(url_for('dashboard'))
+    if os.environ.get('ENABLE_SELF_UPDATE') != '1':
+        abort(404)
     try:
         import zipfile
         import tempfile
@@ -4262,7 +4952,8 @@ def update():
         if os.path.exists(nested_templates):
             shutil.rmtree(nested_templates)
 
-        response = requests.get("https://github.com/Matti-Krebelder/DMS/archive/refs/heads/main.zip")
+        response = requests.get("https://github.com/Matti-Krebelder/DMS/archive/refs/heads/main.zip",
+                                timeout=30)
         if response.status_code == 200:
             with tempfile.NamedTemporaryFile(delete=False) as tmp_file:
                 tmp_file.write(response.content)
@@ -4298,8 +4989,10 @@ def update():
             return "Fehler beim Aktualisieren", 500
 
         return redirect(url_for('dashboard'))
-    except Exception as e:
-        return f"Fehler beim Update: {str(e)}", 500
+    except Exception:
+        app.logger.exception('Self-Update fehlgeschlagen')
+        flash('Das Update ist fehlgeschlagen. Details stehen im Server-Log.', 'error')
+        return redirect(url_for('verwaltung_system'))
 
 @app.route('/verwaltung', methods=['GET'])
 def verwaltung():
@@ -4674,11 +5367,6 @@ def logout():
     session.clear()
     return redirect(url_for('login'))
 
-if __name__ == '__main__':
-    init_user_db()
-    check_version()
-    app.run(debug=True, host='0.0.0.0', port=5000)
-
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 BASE_PATH = (os.environ.get('BASE_PATH') or '/lagersystem').rstrip('/')
@@ -4712,4 +5400,12 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
 @app.context_processor
 def inject_base_path():
-    return dict(base_path=BASE_PATH)
+    return dict(base_path=BASE_PATH, csrf_token=csrf_token,
+                self_update_enabled=os.environ.get('ENABLE_SELF_UPDATE') == '1')
+
+
+if __name__ == '__main__':
+    init_user_db()
+    check_version()
+    app.run(debug=os.environ.get('FLASK_DEBUG') == '1',
+            host=os.environ.get('FLASK_HOST', '127.0.0.1'), port=5000)

@@ -175,24 +175,33 @@
                         <div><i class="fas fa-tag mr-2 text-orange-400"></i>Kategorie: {{ exemplar[8] or '—' }}</div>
                         <div><i class="fas fa-euro-sign mr-2 text-yellow-400"></i>Kauf: {{ exemplar[11] or 0 }} € · Miete: {{ exemplar[15] or 0 }} €</div>
                     </div>
-                    {% if dmx_profiles.get(exemplar[0]) %}<div class="mt-2 text-xs text-purple-300"><i class="fas fa-lightbulb mr-1"></i>DMX: {% for item in dmx_profiles.get(exemplar[0]) %}<span class="inline-block mr-2">{{ item.channel }} = {{ item.function }}</span>{% endfor %}</div>{% endif %}
+                    {% if dmx_profiles.get(exemplar[0]) %}<div class="mt-2 text-xs text-purple-300"><i class="fas fa-lightbulb mr-1"></i>DMX{% if dmx_profile_names.get(exemplar[0]) %} ({{ dmx_profile_names.get(exemplar[0]) }}){% endif %}: {% for item in dmx_profiles.get(exemplar[0]) %}<span class="inline-block mr-2">{{ item.channel }} = {{ item.function }}</span>{% endfor %}</div>{% endif %}
                 </div>
                 <span class="group-chevron text-gray-500 pt-1"><i class="fas fa-chevron-down"></i></span>
             </div>
         </summary>
         <div class="border-t border-gray-800 divide-y divide-gray-800">
             {% for device in product_group.devices %}
-            <div class="px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                <span class="text-gray-500 w-24 flex-shrink-0">Exemplar {{ loop.index }}</span>
-                <span class="font-mono text-gray-300">ID {{ device[0] }}</span>
-                {% if device[12] and device[12] > 1 %}<span class="text-xs text-gray-400">Menge: {{ device[12] }}</span>{% endif %}
-                <span class="font-mono text-xs text-gray-500">Barcode {{ device[2] }}</span>
-                {% if device[6] %}<span class="text-xs text-gray-500">SN {{ device[6] }}</span>{% endif %}
-                <span class="px-2 py-0.5 rounded-lg text-xs border border-gray-700/50 {% if device[4] == 'verfügbar' %}bg-green-600/20 text-green-400{% elif device[4] == 'defekt' %}bg-red-600/20 text-red-400{% elif device[4] == 'zugewiesen' %}bg-purple-600/20 text-purple-300{% else %}bg-yellow-600/20 text-yellow-400{% endif %}">{{ device[4] or 'verfügbar' }}</span>
-                <label class="inline-flex items-center gap-1 text-xs text-gray-500"><input type="checkbox" class="label-select accent-pink-500" value="{{ device[0] }}">Etikett</label>
-                <a href="{{ base_path }}/edit_device/{{ device[0] }}" class="text-blue-400 hover:text-blue-300" title="Dieses Exemplar bearbeiten"><i class="fas fa-edit"></i></a>
-                <a href="{{ base_path }}/delete_device/{{ device[0] }}" class="text-red-400 hover:text-red-300" title="Dieses Exemplar löschen" onclick="return confirm('Gerät löschen?')"><i class="fas fa-trash"></i></a>
-            </div>
+            <details class="device-row">
+                <summary class="px-4 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm cursor-pointer list-none hover:bg-gray-800/40">
+                    <span class="text-gray-500 w-24 flex-shrink-0">Exemplar {{ loop.index }}</span>
+                    <span class="font-mono text-gray-300">ID {{ device[0] }}</span>
+                    {% if device[12] and device[12] > 1 %}<span class="text-xs text-gray-400">Menge: {{ device[12] }}</span>{% endif %}
+                    <span class="font-mono text-xs text-gray-500">Barcode {{ device[2] }}</span>
+                    <span class="px-2 py-0.5 rounded-lg text-xs border border-gray-700/50 {% if device[4] == 'verfügbar' %}bg-green-600/20 text-green-400{% elif device[4] == 'defekt' %}bg-red-600/20 text-red-400{% elif device[4] == 'zugewiesen' %}bg-purple-600/20 text-purple-300{% else %}bg-yellow-600/20 text-yellow-400{% endif %}">{{ device[4] or 'verfügbar' }}</span>
+                    <label class="inline-flex items-center gap-1 text-xs text-gray-500" onclick="event.stopPropagation()"><input type="checkbox" class="label-select accent-pink-500" value="{{ device[0] }}">Etikett</label>
+                    <span class="device-chevron ml-auto text-gray-500"><i class="fas fa-chevron-down"></i></span>
+                </summary>
+                <div class="px-4 pb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-400">
+                    {% if device[6] %}<span class="text-xs text-gray-500">SN {{ device[6] }}</span>{% endif %}
+                    <span class="text-xs"><i class="fas fa-door-open mr-1 text-orange-400"></i>{{ device[14] or '—' }}</span>
+                    <span class="text-xs"><i class="fas fa-map-marker-alt mr-1 text-green-400"></i>{{ device[3] or '—' }}</span>
+                    <a href="{{ url_for('device_planning', device_id=device[0]) }}" class="text-purple-400 hover:text-purple-300 text-xs"><i class="fas fa-calendar-alt mr-1"></i>Verplanung</a>
+                    <a href="{{ url_for('device_dmx_profiles', device_id=device[0]) }}" class="text-purple-400 hover:text-purple-300 text-xs"><i class="fas fa-sliders-h mr-1"></i>DMX-Profile</a>
+                    <a href="{{ base_path }}/edit_device/{{ device[0] }}" class="text-blue-400 hover:text-blue-300" title="Dieses Exemplar bearbeiten"><i class="fas fa-edit"></i></a>
+                    <a href="{{ base_path }}/delete_device/{{ device[0] }}" class="text-red-400 hover:text-red-300" title="Dieses Exemplar löschen" onclick="return confirm('Gerät löschen?')"><i class="fas fa-trash"></i></a>
+                </div>
+            </details>
             {% endfor %}
         </div>
     </details>
@@ -258,7 +267,7 @@
                                 <div class="truncate"><i class="fas fa-hashtag mr-1 sm:mr-2 text-red-400"></i>{{ device[6] or 'N/A' }}</div>
                                 <div class="truncate"><i class="fas fa-euro-sign mr-1 sm:mr-2 text-yellow-400"></i>Kauf: {{ device[11] or 0 }} € · Miete: {{ device[15] or 0 }} €</div>
                                 <div class="truncate"><i class="fas fa-cubes mr-1 sm:mr-2 text-yellow-400"></i>Menge: {{ device[12] or 1 }}</div>
-                                {% if dmx_profiles.get(device[0]) %}<div class="sm:col-span-2 text-purple-300"><i class="fas fa-lightbulb mr-1 sm:mr-2"></i>DMX: {% for item in dmx_profiles.get(device[0]) %}<span class="inline-block mr-2">{{ item.channel }} = {{ item.function }}</span>{% endfor %}</div>{% endif %}
+                                {% if dmx_profiles.get(device[0]) %}<div class="sm:col-span-2 text-purple-300"><i class="fas fa-lightbulb mr-1 sm:mr-2"></i>DMX{% if dmx_profile_names.get(device[0]) %} ({{ dmx_profile_names.get(device[0]) }}){% endif %}: {% for item in dmx_profiles.get(device[0]) %}<span class="inline-block mr-2">{{ item.channel }} = {{ item.function }}</span>{% endfor %}</div>{% endif %}
                             </div>
                         </div>
                         <div class="flex items-center space-x-2 sm:space-x-3 w-full sm:w-auto justify-end">
@@ -304,7 +313,7 @@
                         <div class="truncate"><i class="fas fa-hashtag mr-1 sm:mr-2 text-red-400"></i>{{ device[6] or 'N/A' }}</div>
                         <div class="truncate"><i class="fas fa-euro-sign mr-1 sm:mr-2 text-yellow-400"></i>Kauf: {{ device[11] or 0 }} € · Miete: {{ device[15] or 0 }} €</div>
                         <div class="truncate"><i class="fas fa-cubes mr-1 sm:mr-2 text-yellow-400"></i>Menge: {{ device[12] or 1 }}</div>
-                        {% if dmx_profiles.get(device[0]) %}<div class="sm:col-span-2 text-purple-300"><i class="fas fa-lightbulb mr-1 sm:mr-2"></i>DMX: {% for item in dmx_profiles.get(device[0]) %}<span class="inline-block mr-2">{{ item.channel }} = {{ item.function }}</span>{% endfor %}</div>{% endif %}
+                        {% if dmx_profiles.get(device[0]) %}<div class="sm:col-span-2 text-purple-300"><i class="fas fa-lightbulb mr-1 sm:mr-2"></i>DMX{% if dmx_profile_names.get(device[0]) %} ({{ dmx_profile_names.get(device[0]) }}){% endif %}: {% for item in dmx_profiles.get(device[0]) %}<span class="inline-block mr-2">{{ item.channel }} = {{ item.function }}</span>{% endfor %}</div>{% endif %}
                     </div>
                 </div>
                 <div class="flex items-center space-x-2 sm:space-x-3 w-full sm:w-auto justify-end">
@@ -361,6 +370,12 @@ document.addEventListener('DOMContentLoaded', function () {
         transition: transform 0.2s ease;
     }
     details[open] .group-chevron i {
+        transform: rotate(180deg);
+    }
+    .device-chevron i {
+        transition: transform 0.2s ease;
+    }
+    details.device-row[open] .device-chevron i {
         transform: rotate(180deg);
     }
 

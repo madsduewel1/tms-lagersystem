@@ -1,8 +1,12 @@
 import os
+import secrets
+from datetime import timedelta
+
 
 class Config:
-    SECRET_KEY = os.environ.get('SECRET_KEY') or 'dms-secret-key-change-me'
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or 'mysql+pymysql://testsystem:testsystempass@localhost:3306/testsystem?charset=utf8mb4'
-    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SECRET_KEY = os.environ.get('SECRET_KEY') or secrets.token_urlsafe(64)
     BASE_PATH = os.environ.get('BASE_PATH') or '/lagersystem'
-    UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
+    SESSION_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=12)
