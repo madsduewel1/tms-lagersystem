@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="w-full">
+    <a href="{{ url_for('verwaltung_gruppen') }}" class="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white mb-4">
+        <i class="fas fa-arrow-left"></i>Gruppen
+    </a>
+
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+            <h1 class="page-title"><i class="fas fa-user-group text-violet-400"></i>{{ group.name }}</h1>
+            <p class="page-subtitle">Erstellt von: {{ group.created_by_name or '—' }} · {{ group.member_ids|length }} Mitglieder</p>
+        </div>
+    </div>
+
+    <form method="POST" action="{{ url_for('edit_user_group', group_id=group.id) }}" class="card">
+        <div class="card-header"><span>Gruppe bearbeiten</span></div>
+        <div class="card-body">
+            <label class="label" for="edit_group_name">Gruppenname</label>
+            <input type="text" id="edit_group_name" name="name" value="{{ group.name }}"
+                   class="input mb-4" required>
+
+            <label class="label">Mitglieder</label>
+            <div class="multi-select" data-multi-select data-placeholder="Mitglieder auswählen…">
+                <button type="button" class="multi-select-trigger input text-left flex items-center justify-between gap-2" data-multi-trigger>
+                    <span data-multi-label class="truncate text-gray-400">Mitglieder auswählen…</span>
+                    <i class="fas fa-chevron-down text-xs text-gray-500 flex-shrink-0"></i>
+                </button>
+                <div class="multi-select-panel hidden" data-multi-panel>
+                    <input type="text" class="input mb-2" placeholder="Suchen…" data-multi-search>
+                    <div class="multi-select-options">
+                        {% for user in users %}
+                        <label class="multi-select-option" data-multi-option data-label="{{ user[1]|e }}">
+                            <input type="checkbox" name="member_ids" value="{{ user[0] }}" class="accent-violet-500"
+                                   {% if user[0]|string in group.member_ids|map('string')|list %}checked{% endif %} data-multi-input>
+                            <span class="truncate">{{ user[1] }} <span class="text-gray-500">({{ user[0] }})</span></span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap justify-between gap-2 mt-5">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save"></i>Speichern
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <div class="card border-red-900/50 mt-5">
+        <div class="card-header"><span class="text-red-300">Gruppe löschen</span></div>
+        <div class="card-body flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-gray-400">Die Gruppe wird dauerhaft entfernt. Die Benutzer selbst bleiben erhalten.</p>
+            <form method="POST" action="{{ url_for('delete_user_group', group_id=group.id) }}"
+                  onsubmit="return confirm('Gruppe wirklich löschen?')">
+                <button type="submit" class="btn btn-danger">
+                    <i class="fas fa-trash"></i>Gruppe löschen
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

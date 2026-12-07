@@ -2,12 +2,12 @@
 
 {% block content %}
 <div class="min-h-screen bg-gray-900 text-white">
-    <div class="container mx-auto px-4 py-8">
+    <div class="w-full px-4 py-8">
         <!-- Header -->
         <div class="flex justify-between items-center mb-8">
             <div>
                 <h1 class="text-3xl font-bold text-gray-100 mb-2">
-                    <i class="fas fa-tags mr-3 text-blue-500"></i>Label Editor
+                    <i class="fas fa-tags mr-3 text-gray-500"></i>Label Editor
                 </h1>
                 <p class="text-gray-400">Verwalten Sie Ihre Label-Layouts</p>
             </div>
@@ -36,7 +36,7 @@
                         <h3 class="text-xl font-semibold text-gray-100 mb-3">{{ label[1] }}</h3>
                         <div class="flex items-center gap-2">
                             {% if label[2] %}
-                            <span class="px-3 py-1 bg-blue-600/20 text-blue-400 text-xs rounded-full border border-gray-700/30 font-medium">
+                            <span class="px-3 py-1 bg-gray-600/20 text-gray-400 text-xs rounded-full border border-gray-700/30 font-medium">
                                 <i class="fas fa-star mr-1"></i>Standard
                             </span>
                             {% endif %}
@@ -56,7 +56,7 @@
                              class="absolute right-0 mt-2 w-56 glass-effect rounded-xl border border-gray-700 hidden z-10 overflow-hidden">
                             <a href="{{ url_for('edit_label_layout', label_id=label[0]) }}" 
                                class="flex items-center px-4 py-3 text-sm hover:bg-gray-700/50 transition-colors text-gray-300 hover:text-white">
-                                <i class="fas fa-edit mr-3 text-blue-400"></i>Bearbeiten
+                                <i class="fas fa-edit mr-3 text-gray-400"></i>Bearbeiten
                             </a>
                             {% if not label[2] %}
                             <button onclick="setDefault({{ label[0] }})" 

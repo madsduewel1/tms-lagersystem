@@ -5,7 +5,7 @@
 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0 mb-6 sm:mb-8">
     <div>
         <h1 class="text-xl sm:text-3xl font-bold text-gray-100 mb-1 sm:mb-2 flex items-center gap-2 sm:gap-3">
-            <i class="fas fa-box text-base sm:text-xl text-blue-500"></i>
+            <i class="fas fa-box text-base sm:text-xl text-gray-500"></i>
             <span>Geräte verwalten</span>
         </h1>
         <p class="text-xs sm:text-base text-gray-400">Verwalten Sie Ihre Geräte und Inventar</p>
@@ -21,7 +21,7 @@
 <div class="glass-effect rounded-xl sm:rounded-2xl p-4 sm:p-6 mb-6 sm:mb-8 border border-gray-800">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0 mb-4 sm:mb-6">
         <h2 class="text-base sm:text-xl font-semibold text-gray-100 flex items-center gap-2 sm:gap-3">
-            <i class="fas fa-filter text-sm sm:text-base text-blue-500"></i>
+            <i class="fas fa-filter text-sm sm:text-base text-gray-500"></i>
             <span>Filter & Gruppierung</span>
         </h2>
         <button onclick="resetFilters()" 
@@ -35,7 +35,7 @@
         <!-- Search -->
         <div class="sm:col-span-2 xl:col-span-1">
             <label class="block text-xs sm:text-sm font-medium text-gray-300 mb-1.5 sm:mb-2">
-                <i class="fas fa-search mr-1 text-blue-400"></i>Suche
+                <i class="fas fa-search mr-1 text-gray-400"></i>Suche
             </label>
             <input type="text" id="search-input" value="{{ search }}" placeholder="Geräte suchen..."
                    class="w-full p-2.5 sm:p-3 bg-gray-800 rounded-lg sm:rounded-xl border border-gray-700 focus:border-gray-700 focus:outline-none transition text-gray-100 text-sm sm:text-base">
@@ -98,7 +98,7 @@
         <!-- Group -->
         <div>
             <label class="block text-xs sm:text-sm font-medium text-gray-300 mb-1.5 sm:mb-2">
-                <i class="fas fa-layer-group mr-1 text-pink-400"></i>Gruppierung
+                <i class="fas fa-layer-group mr-1 text-violet-400"></i>Gruppierung
             </label>
             <select id="group-select" class="w-full p-2.5 sm:p-3 bg-gray-800 rounded-lg sm:rounded-xl border border-gray-700 focus:border-gray-700 focus:outline-none transition text-gray-100 text-sm sm:text-base">
                 <option value="none" {% if not group_by or group_by == 'none' %}selected{% endif %}>Nach Gerät</option>
@@ -157,9 +157,9 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <h3 class="font-semibold text-gray-100 text-base sm:text-lg">{{ exemplar[1] }}</h3>
                         {% set unit_count = product_group.devices|sum(attribute=12) %}
-                        <span class="px-2 py-1 rounded-full text-xs bg-blue-600/20 text-blue-300">{{ unit_count }} Exemplar{% if unit_count != 1 %}e{% endif %}</span>
+                        <span class="px-2 py-1 rounded-full text-xs bg-gray-600/20 text-gray-300">{{ unit_count }} Exemplar{% if unit_count != 1 %}e{% endif %}</span>
                         <label class="ml-auto inline-flex items-center gap-1.5 text-xs text-gray-400" onclick="event.stopPropagation()">
-                            <input type="checkbox" class="group-label-toggle accent-pink-500">
+                            <input type="checkbox" class="group-label-toggle accent-violet-500">
                             Alle Etiketten
                         </label>
                         <a href="{{ base_path }}/devices/group_edit?ids={% for device in product_group.devices %}{{ device[0] }}{% if not loop.last %},{% endif %}{% endfor %}"
@@ -189,7 +189,7 @@
                     {% if device[12] and device[12] > 1 %}<span class="text-xs text-gray-400">Menge: {{ device[12] }}</span>{% endif %}
                     <span class="font-mono text-xs text-gray-500">Barcode {{ device[2] }}</span>
                     <span class="px-2 py-0.5 rounded-lg text-xs border border-gray-700/50 {% if device[4] == 'verfügbar' %}bg-green-600/20 text-green-400{% elif device[4] == 'defekt' %}bg-red-600/20 text-red-400{% elif device[4] == 'zugewiesen' %}bg-purple-600/20 text-purple-300{% else %}bg-yellow-600/20 text-yellow-400{% endif %}">{{ device[4] or 'verfügbar' }}</span>
-                    <label class="inline-flex items-center gap-1 text-xs text-gray-500" onclick="event.stopPropagation()"><input type="checkbox" class="label-select accent-pink-500" value="{{ device[0] }}">Etikett</label>
+                    <label class="inline-flex items-center gap-1 text-xs text-gray-500" onclick="event.stopPropagation()"><input type="checkbox" class="label-select accent-violet-500" value="{{ device[0] }}">Etikett</label>
                     <span class="device-chevron ml-auto text-gray-500"><i class="fas fa-chevron-down"></i></span>
                 </summary>
                 <div class="px-4 pb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-400">
@@ -198,7 +198,7 @@
                     <span class="text-xs"><i class="fas fa-map-marker-alt mr-1 text-green-400"></i>{{ device[3] or '—' }}</span>
                     <a href="{{ url_for('device_planning', device_id=device[0]) }}" class="text-purple-400 hover:text-purple-300 text-xs"><i class="fas fa-calendar-alt mr-1"></i>Verplanung</a>
                     <a href="{{ url_for('device_dmx_profiles', device_id=device[0]) }}" class="text-purple-400 hover:text-purple-300 text-xs"><i class="fas fa-sliders-h mr-1"></i>DMX-Profile</a>
-                    <a href="{{ base_path }}/edit_device/{{ device[0] }}" class="text-blue-400 hover:text-blue-300" title="Dieses Exemplar bearbeiten"><i class="fas fa-edit"></i></a>
+                    <a href="{{ base_path }}/edit_device/{{ device[0] }}" class="text-gray-400 hover:text-gray-300" title="Dieses Exemplar bearbeiten"><i class="fas fa-edit"></i></a>
                     <a href="{{ base_path }}/delete_device/{{ device[0] }}" class="text-red-400 hover:text-red-300" title="Dieses Exemplar löschen" onclick="return confirm('Gerät löschen?')"><i class="fas fa-trash"></i></a>
                 </div>
             </details>
@@ -217,9 +217,9 @@
             <div class="group-header p-3 sm:p-4 cursor-pointer touch-manipulation" onclick="toggleGroup('{{ loop.index }}')">
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center space-x-2 sm:space-x-3 flex-1 min-w-0">
-                        <i id="group-icon-{{ loop.index }}" class="fas fa-chevron-right text-blue-400 transition-transform text-sm sm:text-base flex-shrink-0"></i>
+                        <i id="group-icon-{{ loop.index }}" class="fas fa-chevron-right text-gray-400 transition-transform text-sm sm:text-base flex-shrink-0"></i>
                         <h3 class="text-sm sm:text-lg font-semibold text-gray-100 truncate">{{ group_name }}</h3>
-                        <span class="px-2 sm:px-3 py-0.5 sm:py-1 bg-blue-600 text-blue-100 rounded-full text-xs sm:text-sm font-medium flex-shrink-0">({{ group_devices|sum(attribute=12) }} Stück)</span>
+                        <span class="px-2 sm:px-3 py-0.5 sm:py-1 bg-gray-600 text-gray-100 rounded-full text-xs sm:text-sm font-medium flex-shrink-0">({{ group_devices|sum(attribute=12) }} Stück)</span>
                     </div>
                     <div class="text-xs sm:text-sm text-gray-400 hidden sm:block">
                         {% set total_qty = group_devices | sum(attribute=12) %}
@@ -258,8 +258,8 @@
                                 </span>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 sm:gap-2 text-xs sm:text-sm text-gray-400">
-                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="label-select accent-pink-500" value="{{ device[0] }}">Etikett</label>
-                                <div class="truncate"><i class="fas fa-barcode mr-1 sm:mr-2 text-blue-400"></i>{{ device[2] }}</div>
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="label-select accent-violet-500" value="{{ device[0] }}">Etikett</label>
+                                <div class="truncate"><i class="fas fa-barcode mr-1 sm:mr-2 text-gray-400"></i>{{ device[2] }}</div>
                                 <div class="truncate"><i class="fas fa-map-marker-alt mr-1 sm:mr-2 text-green-400"></i>Platz: {{ device[3] }}</div>
                                 <div class="truncate"><i class="fas fa-door-open mr-1 sm:mr-2 text-orange-400"></i>Raum: {{ device[14] or '—' }}</div>
                                 <div class="truncate"><i class="fas fa-cog mr-1 sm:mr-2 text-purple-400"></i>{{ device[7] or 'N/A' }}</div>
@@ -272,7 +272,7 @@
                         </div>
                         <div class="flex items-center space-x-2 sm:space-x-3 w-full sm:w-auto justify-end">
                             <a href="{{ base_path }}/edit_device/{{ device[0] }}" 
-                               class="flex-1 sm:flex-none p-2 text-blue-400 hover:text-blue-300 hover:bg-blue-600/20 active:bg-blue-600/30 rounded-lg transition-colors touch-manipulation text-center">
+                               class="flex-1 sm:flex-none p-2 text-gray-400 hover:text-gray-300 hover:bg-gray-600/20 active:bg-gray-600/30 rounded-lg transition-colors touch-manipulation text-center">
                                 <i class="fas fa-edit"></i>
                             </a>
                             <a href="{{ base_path }}/delete_device/{{ device[0] }}" 
@@ -304,8 +304,8 @@
                         </span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 sm:gap-2 text-xs sm:text-sm text-gray-400">
-                        <label class="inline-flex items-center gap-2"><input type="checkbox" class="label-select accent-pink-500" value="{{ device[0] }}">Etikett</label>
-                        <div class="truncate"><i class="fas fa-barcode mr-1 sm:mr-2 text-blue-400"></i>{{ device[2] }}</div>
+                        <label class="inline-flex items-center gap-2"><input type="checkbox" class="label-select accent-violet-500" value="{{ device[0] }}">Etikett</label>
+                        <div class="truncate"><i class="fas fa-barcode mr-1 sm:mr-2 text-gray-400"></i>{{ device[2] }}</div>
                         <div class="truncate"><i class="fas fa-map-marker-alt mr-1 sm:mr-2 text-green-400"></i>Platz: {{ device[3] }}</div>
                         <div class="truncate"><i class="fas fa-door-open mr-1 sm:mr-2 text-orange-400"></i>Raum: {{ device[14] or '—' }}</div>
                         <div class="truncate"><i class="fas fa-cog mr-1 sm:mr-2 text-purple-400"></i>{{ device[7] or 'N/A' }}</div>
@@ -318,7 +318,7 @@
                 </div>
                 <div class="flex items-center space-x-2 sm:space-x-3 w-full sm:w-auto justify-end">
                     <a href="{{ base_path }}/edit_device/{{ device[0] }}" 
-                       class="flex-1 sm:flex-none p-2 text-blue-400 hover:text-blue-300 hover:bg-blue-600/20 active:bg-blue-600/30 rounded-lg transition-colors touch-manipulation text-center">
+                       class="flex-1 sm:flex-none p-2 text-gray-400 hover:text-gray-300 hover:bg-gray-600/20 active:bg-gray-600/30 rounded-lg transition-colors touch-manipulation text-center">
                         <i class="fas fa-edit"></i>
                     </a>
                     <a href="{{ base_path }}/delete_device/{{ device[0] }}" 

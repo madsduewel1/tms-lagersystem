@@ -2,82 +2,110 @@
 
 {% block content %}
 <div class="w-full">
-    <h1 class="text-2xl font-semibold mb-2">
-        <i class="fas fa-users mr-2"></i>Verwaltung
-    </h1>
-    <p class="text-sm text-gray-400 mb-6">Wähle einen Bereich aus, um ihn zu öffnen.</p>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-5">
-        <a href="{{ url_for('verwaltung_system') }}"
-           class="group bg-gray-900 border border-gray-800 hover:border-blue-500/60 rounded-xl p-5 sm:p-6 transition">
-            <div class="flex items-start gap-3">
-                <span class="w-11 h-11 rounded-xl bg-blue-600/20 text-blue-400 flex items-center justify-center flex-shrink-0">
-                    <i class="fas fa-database"></i>
-                </span>
-                <div>
-                    <h2 class="font-semibold text-gray-100">Gesamtsystemübertragung</h2>
-                    <p class="text-sm text-gray-400 mt-1">Kompletten Systemexport herunterladen oder eine Sicherung in dieses System importieren.</p>
-                </div>
-            </div>
-            <div class="mt-5 text-xs text-blue-300 group-hover:text-blue-200 inline-flex items-center gap-2">
-                Öffnen <i class="fas fa-arrow-right"></i>
-            </div>
-        </a>
-
-        <a href="{{ url_for('verwaltung_benutzer') }}"
-           class="group bg-gray-900 border border-gray-800 hover:border-emerald-500/60 rounded-xl p-5 sm:p-6 transition">
-            <div class="flex items-start gap-3">
-                <span class="w-11 h-11 rounded-xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
-                    <i class="fas fa-user-gear"></i>
-                </span>
-                <div>
-                    <h2 class="font-semibold text-gray-100">Benutzer</h2>
-                    <p class="text-sm text-gray-400 mt-1">Benutzer anlegen, Namen bearbeiten, Rollen und Passwörter verwalten.</p>
-                </div>
-            </div>
-            <div class="mt-5 flex items-center justify-between text-xs">
-                <span class="px-2 py-1 rounded-full bg-emerald-600/20 text-emerald-300">{{ user_count }} Benutzer</span>
-                <span class="text-emerald-300 group-hover:text-emerald-200 inline-flex items-center gap-2">Öffnen <i class="fas fa-arrow-right"></i></span>
-            </div>
-        </a>
-
-        <a href="{{ url_for('verwaltung_gruppen') }}"
-           class="group bg-gray-900 border border-gray-800 hover:border-purple-500/60 rounded-xl p-5 sm:p-6 transition">
-            <div class="flex items-start gap-3">
-                <span class="w-11 h-11 rounded-xl bg-purple-600/20 text-purple-400 flex items-center justify-center flex-shrink-0">
-                    <i class="fas fa-people-group"></i>
-                </span>
-                <div>
-                    <h2 class="font-semibold text-gray-100">Gruppen</h2>
-                    <p class="text-sm text-gray-400 mt-1">Benutzergruppen und AGs anlegen, Mitglieder zuweisen und bearbeiten.</p>
-                </div>
-            </div>
-            <div class="mt-5 flex items-center justify-between text-xs">
-                <span class="px-2 py-1 rounded-full bg-purple-600/20 text-purple-300">{{ group_count }} Gruppen</span>
-                <span class="text-purple-300 group-hover:text-purple-200 inline-flex items-center gap-2">Öffnen <i class="fas fa-arrow-right"></i></span>
-            </div>
-        </a>
-
-        <a href="{{ url_for('verwaltung_event_requests') }}"
-           class="group bg-gray-900 border border-gray-800 hover:border-pink-500/60 rounded-xl p-5 sm:p-6 transition">
-            <div class="flex items-start gap-3">
-                <span class="w-11 h-11 rounded-xl bg-pink-600/20 text-pink-400 flex items-center justify-center flex-shrink-0">
-                    <i class="fas fa-calendar-plus"></i>
-                </span>
-                <div>
-                    <h2 class="font-semibold text-gray-100">Event-Anfragen</h2>
-                    <p class="text-sm text-gray-400 mt-1">Öffentliche Event-Anfragen aktivieren und den Anfrage-Link teilen.</p>
-                </div>
-            </div>
-            <div class="mt-5 flex items-center justify-between text-xs">
-                <span class="px-2 py-1 rounded-full bg-pink-600/20 text-pink-300">{{ request_count }} offen</span>
-                <span class="text-pink-300 group-hover:text-pink-200 inline-flex items-center gap-2">Öffnen <i class="fas fa-arrow-right"></i></span>
-            </div>
-        </a>
+    <!-- Begrüßung -->
+    <div class="text-center mb-10">
+        <p class="text-gray-500 text-xs uppercase tracking-widest mb-1">Lagersystem Administration</p>
+        <h1 class="text-3xl sm:text-4xl font-light">
+            Hallo <span class="font-medium text-white">{{ session.user_name }}</span>
+        </h1>
+        <p class="text-sm text-gray-500 mt-2">Benutzer, Lager und Systemfunktionen zentral verwalten.</p>
     </div>
 
-    <a href="{{ base_path }}/dashboard" class="inline-block mt-6 text-sm text-gray-400 hover:text-white">
-        <i class="fas fa-arrow-left mr-2"></i>Zurück zum Dashboard
-    </a>
+    <!-- Kennzahlen -->
+    <div class="grid grid-cols-2 gap-4 mb-12">
+        <div class="stat-card text-center">
+            <div class="stat-value stat-value--sky">{{ user_count }}</div>
+            <div class="stat-label">Benutzer</div>
+        </div>
+        <div class="stat-card text-center">
+            <div class="stat-value stat-value--violet">{{ group_count }}</div>
+            <div class="stat-label">Gruppen</div>
+        </div>
+        <div class="stat-card text-center">
+            <div class="stat-value stat-value--amber">{{ request_count }}</div>
+            <div class="stat-label">Offene Anfragen</div>
+        </div>
+        <div class="stat-card text-center">
+            <div class="stat-value stat-value--emerald">{{ audit_count }}</div>
+            <div class="stat-label">Protokolleinträge</div>
+        </div>
+    </div>
+
+    <!-- Benutzerverwaltung -->
+    <section class="mb-10">
+        <h2 class="section-label mb-3">Benutzerverwaltung</h2>
+        <div class="module-grid">
+            <a href="{{ url_for('verwaltung_benutzer') }}" class="module-card">
+                <span class="module-icon module-icon--sky"><i class="fas fa-user-gear"></i></span>
+                <span class="module-text">
+                    <span class="module-title">Benutzer</span>
+                    <span class="module-sub">{{ user_count }} Benutzer · Rollen &amp; Passwörter</span>
+                </span>
+                <i class="fas fa-arrow-right module-arrow"></i>
+            </a>
+            <a href="{{ url_for('verwaltung_gruppen') }}" class="module-card">
+                <span class="module-icon module-icon--violet"><i class="fas fa-user-group"></i></span>
+                <span class="module-text">
+                    <span class="module-title">Gruppen</span>
+                    <span class="module-sub">{{ group_count }} Gruppen · Mitglieder verwalten</span>
+                </span>
+                <i class="fas fa-arrow-right module-arrow"></i>
+            </a>
+        </div>
+    </section>
+
+    <!-- Lager -->
+    <section class="mb-10">
+        <h2 class="section-label mb-3">Lager</h2>
+        <div class="module-grid">
+            <a href="{{ url_for('manage_lager') }}" class="module-card">
+                <span class="module-icon module-icon--amber"><i class="fas fa-warehouse"></i></span>
+                <span class="module-text">
+                    <span class="module-title">Lager verwalten</span>
+                    <span class="module-sub">Lager anlegen und für Mitglieder freigeben</span>
+                </span>
+                <i class="fas fa-arrow-right module-arrow"></i>
+            </a>
+        </div>
+    </section>
+
+    <!-- Anfragen -->
+    <section class="mb-10">
+        <h2 class="section-label mb-3">Anfragen</h2>
+        <div class="module-grid">
+            <a href="{{ url_for('verwaltung_event_requests') }}" class="module-card">
+                <span class="module-icon module-icon--emerald"><i class="fas fa-calendar-plus"></i></span>
+                <span class="module-text">
+                    <span class="module-title">Event-Anfragen</span>
+                    <span class="module-sub">{{ request_count }} offen · Anfrage-Link teilen</span>
+                </span>
+                <i class="fas fa-arrow-right module-arrow"></i>
+            </a>
+        </div>
+    </section>
+
+    <!-- System -->
+    <section>
+        <h2 class="section-label mb-3">System</h2>
+        <div class="module-grid">
+            <a href="{{ url_for('verwaltung_system') }}" class="module-card">
+                <span class="module-icon module-icon--rose"><i class="fas fa-database"></i></span>
+                <span class="module-text">
+                    <span class="module-title">Gesamtsystem</span>
+                    <span class="module-sub">Export &amp; Import</span>
+                </span>
+                <i class="fas fa-arrow-right module-arrow"></i>
+            </a>
+            <a href="{{ url_for('verwaltung_protokoll') }}" class="module-card">
+                <span class="module-icon module-icon--slate"><i class="fas fa-clipboard-list"></i></span>
+                <span class="module-text">
+                    <span class="module-title">Protokoll</span>
+                    <span class="module-sub">{{ audit_count }} Einträge · Änderungen nachvollziehen</span>
+                </span>
+                <i class="fas fa-arrow-right module-arrow"></i>
+            </a>
+        </div>
+    </section>
 </div>
 {% endblock %}

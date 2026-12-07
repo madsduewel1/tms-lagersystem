@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="w-full">
+    <a href="{{ url_for('verwaltung') }}" class="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white mb-4">
+        <i class="fas fa-arrow-left"></i>Lagersystem Administration
+    </a>
+
+    <div class="mb-6">
+        <h1 class="page-title"><i class="fas fa-clipboard-list text-emerald-400"></i>Protokoll</h1>
+        <p class="page-subtitle">Anmeldungen und administrative Änderungen im System.</p>
+    </div>
+
+    {% if action_counts %}
+    <div class="flex flex-wrap gap-2 mb-5">
+        {% for action, count in action_counts %}
+        <span class="badge">{{ action }} · {{ count }}</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="card overflow-hidden">
+        <div class="card-header">
+            <span>Einträge</span>
+            <span class="text-xs font-normal text-gray-500">{{ total }} gesamt</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Zeitpunkt</th>
+                        <th>Benutzer</th>
+                        <th>Aktion</th>
+                        <th>Details</th>
+                        <th>IP-Adresse</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in entries %}
+                    <tr>
+                        <td class="whitespace-nowrap text-gray-400">{{ entry.created_at }}</td>
+                        <td class="whitespace-nowrap">
+                            <span class="text-gray-200">{{ entry.user_name }}</span>
+                            {% if entry.user_id and entry.user_id != entry.user_name %}
+                            <span class="block text-[11px] text-gray-500">{{ entry.user_id }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="whitespace-nowrap">
+                            <span class="badge {% if 'gelöscht' in entry.action|lower %}badge-danger{% elif 'angelegt' in entry.action|lower or 'erstellt' in entry.action|lower %}badge-success{% elif 'fehlgeschlagen' in entry.action|lower %}badge-danger{% else %}badge-info{% endif %}">
+                                {{ entry.action }}
+                            </span>
+                        </td>
+                        <td class="text-gray-400">{{ entry.details or '—' }}</td>
+                        <td class="whitespace-nowrap text-gray-500">{{ entry.ip_address }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="py-12 text-center text-gray-500">
+                            <i class="fas fa-clipboard-list text-3xl text-gray-700 block mb-3"></i>
+                            Noch keine Protokolleinträge vorhanden.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if total_pages > 1 %}
+    <div class="flex items-center justify-between mt-5">
+        <span class="text-xs text-gray-500">Seite {{ page }} von {{ total_pages }}</span>
+        <div class="flex gap-2">
+            {% if page > 1 %}
+            <a href="{{ url_for('verwaltung_protokoll', page=page-1) }}" class="btn btn-secondary btn-sm">
+                <i class="fas fa-arrow-left"></i>Zurück
+            </a>
+            {% endif %}
+            {% if page < total_pages %}
+            <a href="{{ url_for('verwaltung_protokoll', page=page+1) }}" class="btn btn-secondary btn-sm">
+                Weiter<i class="fas fa-arrow-right"></i>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

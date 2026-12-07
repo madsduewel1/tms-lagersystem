@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="max-w-6xl mx-auto px-4 sm:px-0">
+<div class="w-full">
     <h1 class="text-2xl sm:text-3xl font-bold text-gray-100 mb-6"><i class="fas fa-calendar-check mr-2 text-purple-400"></i>Verplanung</h1>
     <p class="text-sm text-gray-400 mb-4">Alle Geräte und Cases, die für Events eingeplant sind.</p>
     {% if rows %}
@@ -13,10 +13,10 @@
             <tbody class="divide-y divide-gray-700">
                 {% for row in rows %}
                 <tr class="hover:bg-gray-700/40">
-                    <td class="px-4 py-3"><a href="{{ base_path }}/events/{{ row.event.id }}" class="text-blue-400 hover:text-blue-300">{{ row.event.name }}</a></td>
+                    <td class="px-4 py-3"><a href="{{ base_path }}/events/{{ row.event.id }}" class="text-gray-400 hover:text-gray-300">{{ row.event.name }}</a></td>
                     <td class="px-4 py-3 text-xs text-gray-400">{{ (row.event.start_at or '—')[:16] }}{% if row.event.end_at %} – {{ row.event.end_at[:16] }}{% endif %}</td>
                     <td class="px-4 py-3 text-xs text-gray-400">{{ row.event.lager_name }}</td>
-                    <td class="px-4 py-3">{% if row.kind == 'case' %}<span class="text-yellow-400"><i class="fas fa-box mr-1"></i>Case</span>{% else %}<span class="text-blue-400"><i class="fas fa-lightbulb mr-1"></i>Gerät</span>{% endif %}</td>
+                    <td class="px-4 py-3">{% if row.kind == 'case' %}<span class="text-yellow-400"><i class="fas fa-box mr-1"></i>Case</span>{% else %}<span class="text-gray-400"><i class="fas fa-lightbulb mr-1"></i>Gerät</span>{% endif %}</td>
                     <td class="px-4 py-3">{{ row.name }}{% if row.case_name %} <span class="text-xs text-gray-500">({{ row.case_name }})</span>{% endif %}</td>
                     <td class="px-4 py-3">{{ row.quantity }}</td>
                 </tr>

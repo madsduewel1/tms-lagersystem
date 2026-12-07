@@ -6,12 +6,12 @@
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-3">
                 <h1 class="text-2xl sm:text-3xl font-semibold flex items-center gap-3">
-                    <i class="fas fa-calendar-alt text-pink-400"></i>
+                    <i class="fas fa-calendar-alt text-violet-400"></i>
                     <span class="truncate">{{ event.name }}</span>
                 </h1>
                 <span class="text-[10px] uppercase tracking-wide px-2 py-1 rounded-full border
-                    {% if role == 'host' %}bg-pink-500/10 border-pink-500/30 text-pink-300
-                    {% elif role == 'editor' %}bg-blue-500/10 border-blue-500/30 text-blue-300
+                    {% if role == 'host' %}bg-violet-500/10 border-violet-500/30 text-violet-300
+                    {% elif role == 'editor' %}bg-gray-500/10 border-gray-500/30 text-gray-300
                     {% else %}bg-gray-800 border-gray-700 text-gray-400{% endif %}">
                     {{ role_label }}
                 </span>
@@ -57,7 +57,7 @@
             <!-- Termin & Lager -->
             <div class="bg-gray-900 border border-gray-800 rounded-xl p-5">
                 <h2 class="text-sm font-medium text-gray-300 mb-4 flex items-center gap-2">
-                    <i class="fas fa-clock text-blue-400"></i>Termin &amp; Lager
+                    <i class="fas fa-clock text-gray-400"></i>Termin &amp; Lager
                 </h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                     <div>
@@ -74,7 +74,7 @@
                     </div>
                     <div>
                         <p class="text-xs text-gray-500 mb-1">Erstellt von</p>
-                        <p class="text-gray-200">{{ event.created_by }}</p>
+                        <p class="text-gray-200">{{ event.created_by_name or event.created_by }}</p>
                     </div>
                 </div>
             </div>
@@ -82,7 +82,7 @@
             {% if event.description %}
             <div class="bg-gray-900 border border-gray-800 rounded-xl p-5">
                 <h2 class="text-sm font-medium text-gray-300 mb-3 flex items-center gap-2">
-                    <i class="fas fa-align-left text-blue-400"></i>Beschreibung
+                    <i class="fas fa-align-left text-gray-400"></i>Beschreibung
                 </h2>
                 <p class="text-sm text-gray-300 whitespace-pre-wrap">{{ event.description }}</p>
             </div>
@@ -92,7 +92,7 @@
             <div class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
                 <div class="px-5 py-4 border-b border-gray-800 flex items-center justify-between gap-3">
                     <h2 class="text-sm font-medium text-gray-300 flex items-center gap-2">
-                        <i class="fas fa-boxes-stacked text-pink-400"></i>Geräte
+                        <i class="fas fa-boxes-stacked text-violet-400"></i>Geräte
                     </h2>
                     <span class="text-xs text-gray-500">
                         {{ devices|sum(attribute='quantity') }} Gerät{% if devices|sum(attribute='quantity') != 1 %}e{% endif %}
@@ -134,14 +134,14 @@
             <!-- Cases -->
             <div class="bg-gray-900 border border-gray-800 rounded-xl p-5">
                 <h2 class="text-sm font-medium text-gray-300 mb-3 flex items-center gap-2">
-                    <i class="fas fa-toolbox text-pink-400"></i>Cases
+                    <i class="fas fa-toolbox text-violet-400"></i>Cases
                 </h2>
                 {% if cases %}
                 <div class="flex flex-wrap gap-2">
                     {% for case in cases %}
                     <span class="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-800 border border-gray-700 rounded-lg text-xs text-gray-300">
-                        <i class="fas fa-toolbox text-pink-400"></i>{{ case.name }}
-                        <span class="text-pink-300">{{ case.lager_name }}</span>
+                        <i class="fas fa-toolbox text-violet-400"></i>{{ case.name }}
+                        <span class="text-violet-300">{{ case.lager_name }}</span>
                         <span class="font-mono text-gray-600">{{ case.barcode }}</span>
                     </span>
                     {% endfor %}
@@ -164,7 +164,7 @@
                     <div class="bg-gray-800/60 border border-gray-700 rounded-lg px-3 py-2.5">
                         <p class="text-sm text-gray-200">{{ contact.name }}</p>
                         {% if contact.email %}
-                        <a href="mailto:{{ contact.email }}" class="text-xs text-blue-400 hover:text-blue-300 break-all">{{ contact.email }}</a>
+                        <a href="mailto:{{ contact.email }}" class="text-xs text-gray-400 hover:text-gray-300 break-all">{{ contact.email }}</a>
                         {% endif %}
                     </div>
                     {% endfor %}
@@ -177,7 +177,7 @@
             <!-- Anhänge -->
             <div class="bg-gray-900 border border-gray-800 rounded-xl p-5">
                 <h2 class="text-sm font-medium text-gray-300 mb-3 flex items-center gap-2">
-                    <i class="fas fa-paperclip text-cyan-400"></i>Anhänge
+                    <i class="fas fa-paperclip text-gray-400"></i>Anhänge
                     <span class="text-xs font-normal text-gray-500">Lichtplan, Patchplan usw.</span>
                 </h2>
 
@@ -198,8 +198,8 @@
                         {% endif %}
                         <div class="min-w-0 flex-1">
                             <a href="{{ url_for('event_attachment', event_id=event.id, attachment_id=attachment.id) }}" target="_blank"
-                               class="text-sm text-gray-200 hover:text-cyan-300 truncate block">{{ attachment.filename }}</a>
-                            <p class="text-[11px] text-gray-500">{{ attachment.created_at }}{% if attachment.uploaded_by %} · {{ attachment.uploaded_by }}{% endif %}</p>
+                               class="text-sm text-gray-200 hover:text-gray-300 truncate block">{{ attachment.filename }}</a>
+                            <p class="text-[11px] text-gray-500">{{ attachment.created_at }}{% if attachment.uploaded_by %} · {{ attachment.uploaded_by_name or attachment.uploaded_by }}{% endif %}</p>
                         </div>
                         {% if can_edit %}
                         <form method="POST" action="{{ url_for('event_attachment_delete', event_id=event.id, attachment_id=attachment.id) }}"
@@ -222,7 +222,7 @@
                     <label class="block text-xs text-gray-500" for="event_attachment">Datei hinzufügen (PDF oder Bild, max. 20 MB)</label>
                     <input type="file" id="event_attachment" name="attachment" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif"
                            class="block w-full text-sm text-gray-300 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-700 file:px-3 file:py-2 file:text-gray-100" required>
-                    <button type="submit" class="px-4 py-2 bg-cyan-700 hover:bg-cyan-600 rounded-lg text-sm font-medium">
+                    <button type="submit" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm font-medium">
                         <i class="fas fa-upload mr-2"></i>Hochladen
                     </button>
                 </form>

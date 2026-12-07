@@ -2,18 +2,19 @@
 
 {% block content %}
 <div class="w-full">
-    <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-semibold">
-            <i class="fas fa-cog mr-2"></i>Lager verwalten
-        </h1>
-        <a href="{{ base_path }}/create_lager" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm">
-            <i class="fas fa-plus mr-2"></i>Neues Lager
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+            <h1 class="page-title"><i class="fas fa-warehouse text-amber-400"></i>Lager verwalten</h1>
+            <p class="page-subtitle">Lager anlegen und Zugriffe für Benutzer und Gruppen steuern.</p>
+        </div>
+        <a href="{{ url_for('create_lager') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i>Neues Lager
         </a>
     </div>
 
     <div class="space-y-3">
         {% for lager in lagers %}
-        {% set system_label = 'Personal' if lager[4] == 'personal' else 'Institutional' %}
+        {% set system_label = 'Personal' if lager[4] == 'personal' else 'Institutionell' %}
         <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl flex flex-wrap gap-4 justify-between items-center">
             <div class="min-w-0">
                 <h3 class="font-medium">{{ lager[1] }}</h3>

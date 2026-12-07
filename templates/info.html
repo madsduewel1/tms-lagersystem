@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="max-w-6xl mx-auto px-4 py-4 sm:py-6">
+<div class="w-full py-4 sm:py-6">
     <!-- Header -->
     <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 sm:mb-6 gap-3">
         <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold flex items-center gap-2 sm:gap-3">
-            <i class="fas fa-qrcode text-lg sm:text-xl text-blue-400"></i>
+            <i class="fas fa-qrcode text-lg sm:text-xl text-gray-400"></i>
             <span>Geräte-Scanner</span>
         </h1>
         <a href="{{ base_path }}/lager/{{ session.current_lager }}" 
@@ -36,12 +36,12 @@
         <!-- Manual Input Card -->
         <div class="bg-gray-700 p-4 sm:p-6 rounded-xl border border-gray-700 /50 transition-all duration-300">
             <div class="flex items-center mb-3 sm:mb-4">
-                <div class="bg-blue-600 p-2 sm:p-3 rounded-lg mr-3 sm:mr-4 flex-shrink-0">
+                <div class="bg-gray-600 p-2 sm:p-3 rounded-lg mr-3 sm:mr-4 flex-shrink-0">
                     <i class="fas fa-keyboard text-xl sm:text-2xl text-white"></i>
                 </div>
                 <div class="min-w-0">
                     <h2 class="text-lg sm:text-xl font-bold text-white truncate">Manuelle Eingabe</h2>
-                    <p class="text-blue-200 text-xs sm:text-sm">Code manuell eingeben</p>
+                    <p class="text-gray-200 text-xs sm:text-sm">Code manuell eingeben</p>
                 </div>
             </div>
             <form method="POST" id="manualForm">
@@ -49,12 +49,12 @@
                     <input type="text" 
                            id="qr_input" 
                            name="qr_code" 
-                           class="w-full px-3 sm:px-4 py-2.5 sm:py-3 bg-blue-950 border-2 border-gray-700 rounded-lg text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent transition text-base sm:text-lg"
+                           class="w-full px-3 sm:px-4 py-2.5 sm:py-3 bg-gray-950 border-2 border-gray-700 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent transition text-base sm:text-lg"
                            placeholder="QR-Code eingeben..." 
                            autofocus>
                     <button type="submit" 
                             name="search_device" 
-                            class="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-400 text-white font-bold py-2.5 sm:py-3 px-4 sm:px-6 rounded-lg transition-all duration-200 transform hover:scale-105 active:scale-95 touch-manipulation text-sm sm:text-base">
+                            class="w-full bg-gray-600 hover:bg-gray-500 active:bg-gray-400 text-white font-bold py-2.5 sm:py-3 px-4 sm:px-6 rounded-lg transition-all duration-200 transform hover:scale-105 active:scale-95 touch-manipulation text-sm sm:text-base">
                         <i class="fas fa-search mr-2"></i>Gerät suchen
                     </button>
                 </div>
@@ -93,7 +93,7 @@
                 <div class="space-y-3 sm:space-y-4">
                     <!-- Basic Info -->
                     <div class="bg-gray-700/50 p-4 sm:p-5 rounded-lg border border-gray-600">
-                        <h3 class="text-base sm:text-lg font-bold text-blue-400 mb-3 sm:mb-4 flex items-center gap-2">
+                        <h3 class="text-base sm:text-lg font-bold text-gray-400 mb-3 sm:mb-4 flex items-center gap-2">
                             <i class="fas fa-box"></i>
                             <span>Grunddaten</span>
                         </h3>
@@ -132,7 +132,7 @@
                     {% if device_info.beschreibung %}
                     <!-- Description -->
                     <div class="bg-gray-700/50 p-4 sm:p-5 rounded-lg border border-gray-600">
-                        <h3 class="text-base sm:text-lg font-bold text-blue-400 mb-2 sm:mb-3 flex items-center gap-2">
+                        <h3 class="text-base sm:text-lg font-bold text-gray-400 mb-2 sm:mb-3 flex items-center gap-2">
                             <i class="fas fa-align-left"></i>
                             <span>Beschreibung</span>
                         </h3>
@@ -213,7 +213,7 @@
                     {% if device_info.kaufdatum or device_info.preis %}
                     <!-- Purchase Info -->
                     <div class="bg-gray-700/50 p-4 sm:p-5 rounded-lg border border-gray-600">
-                        <h3 class="text-base sm:text-lg font-bold text-blue-400 mb-3 sm:mb-4 flex items-center gap-2">
+                        <h3 class="text-base sm:text-lg font-bold text-gray-400 mb-3 sm:mb-4 flex items-center gap-2">
                             <i class="fas fa-euro-sign"></i>
                             <span>Kaufinformationen</span>
                         </h3>
@@ -245,7 +245,7 @@
             <!-- Action Buttons -->
             <div class="mt-4 sm:mt-6 flex flex-col sm:flex-row gap-2 sm:gap-3">
                 <a href="{{ base_path }}/edit_device/{{ device_info.id }}" 
-                   class="flex-1 bg-blue-600 hover:bg-blue-500 active:bg-blue-400 text-white font-bold py-2.5 sm:py-3 px-4 sm:px-6 rounded-lg transition text-center touch-manipulation text-sm sm:text-base">
+                   class="flex-1 bg-gray-600 hover:bg-gray-500 active:bg-gray-400 text-white font-bold py-2.5 sm:py-3 px-4 sm:px-6 rounded-lg transition text-center touch-manipulation text-sm sm:text-base">
                     <i class="fas fa-edit mr-2"></i>Bearbeiten
                 </a>
                 {% if device_info.status == 'verfügbar' %}
@@ -281,7 +281,7 @@
                 <div id="qr-reader" class="w-full bg-black"></div>
                 <div class="p-3 sm:p-4 bg-gray-800">
                     <div id="scanStatus" class="text-center">
-                        <div class="flex items-center justify-center space-x-2 sm:space-x-3 text-blue-400">
+                        <div class="flex items-center justify-center space-x-2 sm:space-x-3 text-gray-400">
                             <div class="animate-pulse">
                                 <i class="fas fa-radar text-lg sm:text-xl"></i>
                             </div>
@@ -549,7 +549,7 @@ document.addEventListener('DOMContentLoaded', function() {
         scannerModal.classList.remove('flex');
         
         scanStatus.innerHTML = `
-            <div class="flex items-center justify-center space-x-2 sm:space-x-3 text-blue-400">
+            <div class="flex items-center justify-center space-x-2 sm:space-x-3 text-gray-400">
                 <div class="animate-pulse">
                     <i class="fas fa-radar text-lg sm:text-xl"></i>
                 </div>
@@ -563,7 +563,7 @@ document.addEventListener('DOMContentLoaded', function() {
         try {
             deviceInfoContent.innerHTML = `
                 <div class="p-8 sm:p-12 text-center">
-                    <i class="fas fa-spinner fa-spin text-4xl sm:text-6xl text-blue-400 mb-4"></i>
+                    <i class="fas fa-spinner fa-spin text-4xl sm:text-6xl text-gray-400 mb-4"></i>
                     <p class="text-lg sm:text-xl text-white">Lade Geräte-Information...</p>
                     <p class="text-gray-400 mt-2 text-sm sm:text-base">Code: <span class="font-mono break-all">${qrCode}</span></p>
                 </div>
@@ -596,7 +596,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <h3 class="text-xl sm:text-2xl font-bold text-white mb-2">Gerät nicht gefunden</h3>
                         <p class="text-red-200 mb-1 text-sm sm:text-base">Kein Gerät mit dem Code gefunden:</p>
                         <p class="text-lg sm:text-xl font-mono font-bold text-red-300 mb-4 break-all px-4">${qrCode}</p>
-                        <button onclick="location.reload()" class="bg-blue-600 hover:bg-blue-500 active:bg-blue-400 text-white font-bold py-2.5 sm:py-3 px-4 sm:px-6 rounded-lg transition touch-manipulation text-sm sm:text-base">
+                        <button onclick="location.reload()" class="bg-gray-600 hover:bg-gray-500 active:bg-gray-400 text-white font-bold py-2.5 sm:py-3 px-4 sm:px-6 rounded-lg transition touch-manipulation text-sm sm:text-base">
                             <i class="fas fa-redo mr-2"></i>Erneut versuchen
                         </button>
                     </div>
@@ -609,7 +609,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <i class="fas fa-exclamation-circle text-4xl sm:text-6xl text-red-400 mb-4"></i>
                     <h3 class="text-xl sm:text-2xl font-bold text-white mb-2">Fehler beim Laden</h3>
                     <p class="text-red-200 mb-4 text-sm sm:text-base">Die Geräte-Information konnte nicht geladen werden.</p>
-                    <button onclick="location.reload()" class="bg-blue-600 hover:bg-blue-500 active:bg-blue-400 text-white font-bold py-2.5 sm:py-3 px-4 sm:px-6 rounded-lg transition touch-manipulation text-sm sm:text-base">
+                    <button onclick="location.reload()" class="bg-gray-600 hover:bg-gray-500 active:bg-gray-400 text-white font-bold py-2.5 sm:py-3 px-4 sm:px-6 rounded-lg transition touch-manipulation text-sm sm:text-base">
                         <i class="fas fa-redo mr-2"></i>Seite neu laden
                     </button>
                 </div>

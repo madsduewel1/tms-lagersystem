@@ -1,47 +1,97 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="w-full max-w-2xl">
-    <h1 class="text-2xl font-semibold mb-6">
-        <i class="fas fa-plus mr-2"></i>Neues Lager
-    </h1>
-    <form method="POST" class="bg-gray-900 border border-gray-800 p-6 rounded-xl" id="createLagerForm">
-        <label class="block text-xs text-gray-400 mb-2" for="name">Lager Name</label>
-        <input type="text" id="name" name="name" placeholder="Lager Name"
-               class="w-full p-3 bg-gray-800 rounded-lg border border-gray-700 focus:border-gray-500 focus:outline-none mb-6"
-               data-autofocus required>
+<div class="w-full">
+    <div class="mb-6">
+        <h1 class="page-title"><i class="fas fa-plus text-amber-400"></i>Neues Lager</h1>
+        <p class="page-subtitle">Lager anlegen und festlegen, wer darauf zugreifen darf.</p>
+    </div>
 
-        <h3 class="text-sm font-medium mb-3">System Layout</h3>
-        <div class="mb-6 space-y-2 text-sm">
-            <label class="flex items-center">
-                <input type="radio" name="system_type" value="personal" class="mr-3" checked>
-                <span>Personal (Ausleihe an sich selbst)</span>
-            </label>
-            <label class="flex items-center">
-                <input type="radio" name="system_type" value="institutional" class="mr-3">
-                <span>Institutional (Ausleihe an andere Personen)</span>
-            </label>
+    <form method="POST" class="card" id="createLagerForm">
+        <div class="card-header"><span>Lagerdaten</span></div>
+        <div class="card-body">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="space-y-5">
+                    <div>
+                        <label class="label" for="name">Lagername</label>
+                        <input type="text" id="name" name="name" placeholder="z. B. Techniklager"
+                               class="input" data-autofocus required>
+                    </div>
+
+                    <div>
+                        <p class="label mb-2">System-Layout</p>
+                        <div class="space-y-2 text-sm">
+                            <label class="flex items-center gap-3 text-gray-300">
+                                <input type="radio" name="system_type" value="personal" class="accent-amber-500" checked>
+                                <span>Personal <span class="text-gray-500">(Ausleihe an sich selbst)</span></span>
+                            </label>
+                            <label class="flex items-center gap-3 text-gray-300">
+                                <input type="radio" name="system_type" value="institutional" class="accent-amber-500">
+                                <span>Institutionell <span class="text-gray-500">(Ausleihe an andere Personen)</span></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-5">
+                    <div>
+                        <label class="label">Benutzer freigeben</label>
+                        <div class="multi-select" data-multi-select data-placeholder="Benutzer auswählen…">
+                            <button type="button" class="multi-select-trigger input text-left flex items-center justify-between gap-2" data-multi-trigger>
+                                <span data-multi-label class="truncate text-gray-400">Benutzer auswählen…</span>
+                                <i class="fas fa-chevron-down text-xs text-gray-500 flex-shrink-0"></i>
+                            </button>
+                            <div class="multi-select-panel hidden" data-multi-panel>
+                                <input type="text" class="input mb-2" placeholder="Suchen…" data-multi-search>
+                                <div class="multi-select-options">
+                                    {% for user in users %}
+                                    {% set is_self = user[0]|string == session['user_id']|string %}
+                                    <label class="multi-select-option" data-multi-option data-label="{{ user[1]|e }}">
+                                        <input type="checkbox" name="access_users" value="{{ user[0] }}" class="accent-amber-500" {% if is_self %}checked{% endif %} data-multi-input>
+                                        <span class="truncate">{{ user[1] }} <span class="text-gray-500">({{ user[0] }}){% if is_self %} – du{% endif %}</span></span>
+                                    </label>
+                                    {% else %}
+                                    <p class="text-sm text-gray-500 py-2 px-1">Keine Benutzer vorhanden.</p>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-2">Dein eigener Zugriff wird immer mitgespeichert.</p>
+                    </div>
+
+                    <div>
+                        <label class="label">Gruppen freigeben</label>
+                        <div class="multi-select" data-multi-select data-placeholder="Gruppen auswählen…">
+                            <button type="button" class="multi-select-trigger input text-left flex items-center justify-between gap-2" data-multi-trigger>
+                                <span data-multi-label class="truncate text-gray-400">Gruppen auswählen…</span>
+                                <i class="fas fa-chevron-down text-xs text-gray-500 flex-shrink-0"></i>
+                            </button>
+                            <div class="multi-select-panel hidden" data-multi-panel>
+                                <input type="text" class="input mb-2" placeholder="Suchen…" data-multi-search>
+                                <div class="multi-select-options">
+                                    {% for group in groups %}
+                                    <label class="multi-select-option" data-multi-option data-label="{{ group[1]|e }}">
+                                        <input type="checkbox" name="access_groups" value="{{ group[0] }}" class="accent-amber-500" data-multi-input>
+                                        <span class="truncate">{{ group[1] }}</span>
+                                    </label>
+                                    {% else %}
+                                    <p class="text-sm text-gray-500 py-2 px-1">Keine Gruppen vorhanden.</p>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-2">Alle Mitglieder der ausgewählten Gruppen erhalten Zugriff.</p>
+                    </div>
+                </div>
+            </div>
         </div>
-
-        <h3 class="text-sm font-medium mb-3">Zugriff gewähren</h3>
-        <div class="space-y-2 mb-6 text-sm">
-            {% for user in users %}
-            {% set is_self = user[0]|string == session['user_id']|string %}
-            <label class="flex items-center">
-                <input type="checkbox" name="access_users" value="{{ user[0] }}" class="mr-3" {% if is_self %}checked{% endif %}>
-                <span>{{ user[1] }} ({{ user[0] }}){% if is_self %} – du{% endif %}</span>
-            </label>
-            {% else %}
-            <p class="text-gray-500">Keine Benutzer vorhanden.</p>
-            {% endfor %}
+        <div class="card-body border-t border-gray-800 flex flex-wrap justify-end gap-2">
+            <a href="{{ url_for('manage_lager') }}" class="btn btn-secondary">Abbrechen</a>
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-check"></i>Lager erstellen
+            </button>
         </div>
-
-        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 p-3 rounded-lg font-medium transition">
-            <i class="fas fa-check mr-2"></i>Lager erstellen
-        </button>
     </form>
-    <a href="{{ base_path }}/dashboard" class="inline-block mt-4 text-sm text-gray-400 hover:text-white">
-        <i class="fas fa-arrow-left mr-2"></i>Zurück zum Dashboard
-    </a>
 </div>
+
 {% endblock %}

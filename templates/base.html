@@ -27,9 +27,9 @@
                             700: '#404040',
                             750: '#333333',
                             800: '#262626',
-                            850: '#1a1a1a',
-                            900: '#161616',
-                            925: '#111111',
+                            850: '#1f1f1f',
+                            900: '#171717',
+                            925: '#121212',
                             950: '#0a0a0a'
                         },
                         'gold': {
@@ -44,23 +44,51 @@
                             glow: 'rgba(212,168,83,0.4)'
                         },
                         'blue': {
-                            50: 'rgba(59,130,246,0.05)',
-                            100: 'rgba(59,130,246,0.1)',
-                            200: 'rgba(59,130,246,0.15)',
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            300: '#93c5fd',
+                            400: '#60a5fa',
                             500: '#3b82f6',
                             600: '#2563eb',
-                            700: '#1d4ed8'
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                            950: '#172554'
                         },
                         'green': {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            200: '#bbf7d0',
+                            300: '#86efac',
+                            400: '#4ade80',
                             500: '#22c55e',
-                            600: '#16a34a'
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d'
                         },
                         'red': {
+                            50: '#fef2f2',
+                            100: '#fee2e2',
+                            200: '#fecaca',
+                            300: '#fca5a5',
+                            400: '#f87171',
                             500: '#ef4444',
-                            600: '#dc2626'
+                            600: '#dc2626',
+                            700: '#b91c1c',
+                            800: '#991b1b',
+                            900: '#7f1d1d'
                         },
                         'orange': {
-                            500: '#f5a623'
+                            50: '#fff7ed',
+                            100: '#ffedd5',
+                            200: '#fed7aa',
+                            300: '#fdba74',
+                            400: '#fb923c',
+                            500: '#f97316',
+                            600: '#ea580c',
+                            700: '#c2410c'
                         }
                     },
                     fontFamily: {
@@ -72,8 +100,8 @@
                         '3xl': '20px'
                     },
                     boxShadow: {
-                        'gold': '0 0 0 1px rgba(212,168,83,0.1), 0 8px 32px -8px rgba(212,168,83,0.4)',
-                        'card': '0 4px 24px -8px rgba(0,0,0,0.3)'
+                        'gold': '0 0 0 1px rgba(212,168,83,0.12)',
+                        'card': '0 1px 2px rgba(0,0,0,0.35)'
                     }
                 }
             }
@@ -84,54 +112,69 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        :root {
+            --bg: #0a0a0a;
+            --surface: #121212;
+            --surface-2: #171717;
+            --surface-3: #1f1f1f;
+            --border: #2a2a2a;
+            --border-strong: #3a3a3a;
+            --nav: #121212;
+            --nav-border: #262626;
+            --text: #ededed;
+            --muted: #a3a3a3;
+            --accent: #525252;
+            --accent-strong: #404040;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #a3a3a3;
+        }
+
+        html, body {
+            background: var(--bg);
+        }
+
         ::-webkit-scrollbar {
-            width: 6px;
+            width: 8px;
+            height: 8px;
         }
         ::-webkit-scrollbar-track {
-            background: #111111;
+            background: var(--bg);
         }
         ::-webkit-scrollbar-thumb {
-            background: rgba(255,255,255,0.1);
-            border-radius: 3px;
+            background: #2a2a2a;
+            border-radius: 4px;
         }
         ::-webkit-scrollbar-thumb:hover {
-            background: rgba(255,255,255,0.15);
+            background: #3a3a3a;
         }
 
-        /* Neutral, flat UI without decorative effects */
+        /* Flat UI, solid colors only, no gradients */
         .glass-nav {
-            background: #111111;
+            background: var(--nav);
+            border-color: var(--nav-border);
         }
 
-        .animate-fade-in {
-            animation: none;
-        }
-
-        .modal-animate {
-            animation: none;
-        }
-
+        .animate-fade-in,
+        .modal-animate,
         .badge-pulse {
             animation: none;
         }
 
         .group-header-premium {
-            background: #1a1a1a;
-            border-left: 3px solid #555555;
+            background: var(--surface-2);
+            border-left: 3px solid var(--accent);
         }
 
         .device-active {
-            background: #1f1f1f;
-            border-color: #666666;
+            background: var(--surface-2);
+            border-color: var(--border-strong);
         }
 
         .input-gold:focus {
-            border-color: #666666;
+            border-color: var(--accent);
             outline: none;
-        }
-
-        .btn-scale:active {
-            transform: none;
         }
 
         .status-glow-green,
@@ -139,6 +182,290 @@
         .status-glow-red {
             box-shadow: none;
         }
+
+        /* ---------- Shared component classes ---------- */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: .75rem;
+            padding: .875rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            font-size: .875rem;
+            font-weight: 600;
+            color: var(--text);
+        }
+        .card-body {
+            padding: 1.25rem;
+        }
+
+        .page-title {
+            font-size: 1.5rem;
+            line-height: 2rem;
+            font-weight: 600;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: .625rem;
+        }
+        .page-subtitle {
+            font-size: .875rem;
+            color: var(--muted);
+            margin-top: .25rem;
+        }
+        .section-label {
+            font-size: .6875rem;
+            font-weight: 600;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: .5rem;
+            padding: .625rem 1rem;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            font-size: .875rem;
+            font-weight: 500;
+            line-height: 1.25rem;
+            cursor: pointer;
+            transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+        }
+        .btn:disabled { opacity: .55; cursor: not-allowed; }
+        .btn-sm { padding: .375rem .75rem; font-size: .75rem; }
+        .btn-primary { background: var(--accent); color: #fff; }
+        .btn-primary:hover { background: var(--accent-strong); }
+        .btn-secondary { background: var(--surface-3); color: var(--text); border-color: var(--border); }
+        .btn-secondary:hover { border-color: var(--border-strong); }
+        .btn-success { background: var(--success); color: #062b1f; }
+        .btn-success:hover { background: #0ea375; }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-ghost { background: transparent; color: var(--muted); }
+        .btn-ghost:hover { color: var(--text); background: var(--surface-3); }
+
+        .input,
+        .select,
+        .textarea {
+            width: 100%;
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: .625rem .75rem;
+            font-size: .875rem;
+            color: var(--text);
+            outline: none;
+            transition: border-color .15s ease, box-shadow .15s ease;
+        }
+        .input::placeholder, .textarea::placeholder { color: #737373; }
+        .input:focus, .select:focus, .textarea:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(148,163,184,0.18);
+        }
+
+        .multi-select { position: relative; width: 100%; }
+        .multi-select-trigger { cursor: pointer; }
+        .multi-select-panel {
+            position: absolute;
+            z-index: 40;
+            top: calc(100% + .35rem);
+            left: 0;
+            right: 0;
+            max-height: 18rem;
+            overflow-y: auto;
+            padding: .5rem;
+            background: var(--surface-2);
+            border: 1px solid var(--border-strong);
+            border-radius: 8px;
+            box-shadow: 0 12px 30px rgba(0,0,0,.45);
+        }
+        .multi-select-options { display: flex; flex-direction: column; gap: .125rem; }
+        .multi-select-option {
+            display: flex;
+            align-items: center;
+            gap: .625rem;
+            padding: .5rem;
+            border-radius: 6px;
+            font-size: .875rem;
+            color: var(--text);
+            cursor: pointer;
+        }
+        .multi-select-option:hover { background: var(--surface-3); }
+        .multi-select-option input { flex-shrink: 0; }
+
+        .label {
+            display: block;
+            font-size: .75rem;
+            font-weight: 500;
+            color: var(--muted);
+            margin-bottom: .375rem;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: .25rem;
+            padding: .125rem .5rem;
+            border-radius: 999px;
+            font-size: .6875rem;
+            font-weight: 500;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            background: var(--surface-3);
+        }
+        .badge-success { color: #6ee7b7; background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.3); }
+        .badge-warning { color: #fcd34d; background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.3); }
+        .badge-danger { color: #fca5a5; background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.3); }
+        .badge-info { color: #7dd3fc; background: rgba(56,189,248,.12); border-color: rgba(56,189,248,.3); }
+
+        .data-table { width: 100%; font-size: .875rem; border-collapse: collapse; }
+        .data-table thead th {
+            text-align: left;
+            padding: .75rem 1rem;
+            font-size: .6875rem;
+            font-weight: 600;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            color: var(--muted);
+            background: var(--surface-2);
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        .data-table tbody td {
+            padding: .75rem 1rem;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+        .data-table tbody tr:last-child td { border-bottom: none; }
+        .data-table tbody tr:hover { background: var(--surface-2); }
+
+        .nav-link {
+            color: var(--muted);
+            padding: .375rem .125rem;
+            font-size: .875rem;
+            border-bottom: 2px solid transparent;
+            transition: color .15s ease, border-color .15s ease;
+        }
+        .nav-link:hover { color: var(--text); }
+        .nav-link-active { color: var(--text); border-bottom-color: #737373; }
+
+        .alert {
+            display: flex;
+            align-items: flex-start;
+            gap: .625rem;
+            padding: .75rem 1rem;
+            border-radius: 8px;
+            font-size: .875rem;
+            border: 1px solid var(--border);
+            background: var(--surface-2);
+            color: var(--text);
+        }
+        .alert-error { border-color: rgba(239,68,68,.4); background: rgba(239,68,68,.08); color: #fecaca; }
+        .alert-success { border-color: rgba(16,185,129,.4); background: rgba(16,185,129,.08); color: #a7f3d0; }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem 1.5rem;
+        }
+        .stat-value { font-size: 1.75rem; font-weight: 600; color: var(--text); line-height: 1.2; }
+        .stat-label { font-size: .75rem; color: var(--muted); margin-top: .125rem; }
+
+        .module-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            width: 100%;
+        }
+        .module-card {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 1.25rem;
+            min-height: 6rem;
+            padding: 1.5rem 1.75rem;
+            text-align: left;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--muted);
+            transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+        }
+        .module-card:hover {
+            border-color: var(--border-strong);
+            background: var(--surface-2);
+            color: var(--text);
+        }
+        .module-icon {
+            width: 3.5rem;
+            height: 3.5rem;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--surface-3);
+            color: var(--muted);
+            font-size: 1.375rem;
+            flex-shrink: 0;
+        }
+        .module-card:hover .module-icon { filter: brightness(1.1); }
+        .module-icon--sky { background: rgba(56,189,248,.12); color: #7dd3fc; }
+        .module-icon--violet { background: rgba(139,92,246,.14); color: #c4b5fd; }
+        .module-icon--emerald { background: rgba(16,185,129,.12); color: #6ee7b7; }
+        .module-icon--amber { background: rgba(245,158,11,.12); color: #fcd34d; }
+        .module-icon--rose { background: rgba(244,63,94,.12); color: #fda4af; }
+        .module-icon--slate { background: rgba(148,163,184,.12); color: #cbd5e1; }
+        .module-text { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+        .module-title { font-size: 1.0625rem; font-weight: 500; color: var(--text); }
+        .module-sub { font-size: .8125rem; color: var(--muted); }
+        .module-arrow { margin-left: auto; color: var(--muted); font-size: .875rem; }
+        .module-card:hover .module-arrow { color: var(--text); }
+
+        .stat-value--sky { color: #7dd3fc; }
+        .stat-value--violet { color: #c4b5fd; }
+        .stat-value--amber { color: #fcd34d; }
+        .stat-value--emerald { color: #6ee7b7; }
+
+        .empty-state {
+            text-align: center;
+            padding: 2.5rem 1.5rem;
+            background: var(--surface);
+            border: 1px dashed var(--border);
+            border-radius: 12px;
+        }
+        .empty-cta {
+            display: inline-flex;
+            align-items: center;
+            margin-top: 1rem;
+            padding: .55rem 1.1rem;
+            background: var(--surface-3);
+            border: 1px solid var(--border-strong);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: .875rem;
+        }
+        .empty-cta:hover { border-color: #4b5563; }
+
+        .skip-link {
+            position: absolute;
+            left: -9999px;
+            top: 0;
+            background: var(--accent);
+            color: #fff;
+            padding: .5rem 1rem;
+            z-index: 100;
+        }
+        .skip-link:focus { left: .5rem; top: .5rem; }
     </style>
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen font-sans"
@@ -148,67 +475,52 @@
     data-latest-version="{{ latest_version }}"
     {% endif %}
 >
+    <a href="#main-content" class="skip-link">Zum Inhalt springen</a>
+
     <!-- Navigation -->
-    <nav class="glass-nav border-b border-white/5 sticky top-0 z-50">
+    {% set path = request.path %}
+    <nav class="glass-nav border-b sticky top-0 z-50">
         <div class="w-full px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between items-center h-16">
                 <div class="flex items-center gap-6">
                     <!-- Logo -->
                     <a href="{{ base_path }}/dashboard" class="flex items-center gap-2.5">
-                        <div class="w-9 h-9 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-center justify-center">
-                            <i class="fas fa-warehouse text-amber-400 text-sm"></i>
+                        <div class="w-9 h-9 bg-gray-800 border border-gray-700 rounded-xl flex items-center justify-center">
+                            <i class="fas fa-warehouse text-gold-500 text-sm"></i>
                         </div>
-                        <span class="text-lg font-semibold text-white tracking-tight">TMS-DMS</span>
+                        <span class="text-lg font-semibold text-white tracking-tight">TMS Lagersystem</span>
                     </a>
                     {% if session.user_id %}
-                    <div class="hidden md:flex items-center gap-5 text-sm">
-                        <a href="{{ base_path }}/dashboard" class="text-gray-400 hover:text-white">Dashboard</a>
-                        <a href="{{ base_path }}/events" class="text-gray-400 hover:text-white">Events</a>
-                        <a href="{{ base_path }}/calendar" class="text-gray-400 hover:text-white">Kalender</a>
-                        <a href="{{ base_path }}/planning" class="text-gray-400 hover:text-white">Planung</a>
-                        <a href="{{ base_path }}/statistics" class="text-gray-400 hover:text-white">Statistik</a>
-                        {% if session.role == 'admin' %}
-                        <a href="{{ base_path }}/manage_lager" class="text-gray-400 hover:text-white">Lager</a>
-                        <a href="{{ base_path }}/verwaltung" class="text-gray-400 hover:text-white">Verwaltung</a>
-                        {% endif %}
-                    </div>
-                    {% endif %}
-                    <!-- Breadcrumb -->
-                    {% if session.user_name %}
-                    <div class="hidden md:flex items-center gap-2 text-sm text-gray-600">
-                        <span>/</span>
-                        <span class="text-gray-500">{{ session.user_name }}</span>
-                        {% if session.current_lager %}
-                        <span>/</span>
-                        <span class="text-gray-400">Lager {{ session.current_lager }}</span>
-                        {% endif %}
+                    <div class="flex items-center gap-5">
+                        <a href="{{ base_path }}/dashboard" class="nav-link {% if path.startswith('/dashboard') or path == '/' %}nav-link-active{% endif %}">Dashboard</a>
                     </div>
                     {% endif %}
                 </div>
-                
-                <div class="flex items-center gap-4">
+
+                <div class="flex items-center gap-2 sm:gap-4">
                     {% if session.user_id %}
                     <!-- Notification Button -->
-                    <button id="notificationBtn" class="relative w-10 h-10 bg-gray-900 border border-white/5 rounded-xl flex items-center justify-center hover:bg-gray-850 hover:border-white/10 transition-all duration-200 btn-scale">
-                        <i class="fas fa-bell text-gray-500 text-sm hover:text-gray-300 transition-colors"></i>
+                    <button id="notificationBtn" class="relative w-10 h-10 bg-gray-900 border border-gray-800 rounded-xl flex items-center justify-center hover:bg-gray-850 hover:border-gray-700 transition-colors" aria-label="Benachrichtigungen">
+                        <i class="fas fa-bell text-gray-500 text-sm"></i>
                         <span id="notificationBadge" class="hidden absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 badge-pulse"></span>
                     </button>
-                    
+
                     <!-- User Info -->
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-9 h-9 bg-blue-500/10 border border-blue-500/20 rounded-xl flex items-center justify-center">
-                            <i class="fas fa-user text-blue-400 text-xs"></i>
+                    <div class="hidden sm:flex items-center gap-2.5 pl-2 sm:pl-4 sm:border-l sm:border-gray-800">
+                        <div class="w-9 h-9 bg-gray-500/10 border border-gray-500/20 rounded-xl flex items-center justify-center">
+                            <i class="fas fa-user text-gray-400 text-xs"></i>
                         </div>
-                        <span class="text-sm font-medium text-gray-500 hidden sm:block">{{ session.user_name }}</span>
+                        <div class="leading-tight">
+                            <span class="block text-sm font-medium text-gray-200">{{ session.user_name }}</span>
+                            <span class="block text-[11px] text-gray-500">{{ 'Administrator' if session.role == 'admin' else 'Benutzer' }}</span>
+                        </div>
                     </div>
-                    
-                    <!-- Passwort ändern -->
-                    <a href="{{ base_path }}/passwort" class="text-gray-600 hover:text-amber-400 transition-colors text-sm" title="Passwort ändern">
+
+                    <!-- Account actions -->
+                    <a href="{{ base_path }}/passwort" class="btn btn-ghost btn-sm" title="Passwort ändern" aria-label="Passwort ändern">
                         <i class="fas fa-key"></i>
                     </a>
-
-                    <!-- Logout -->
-                    <a href="{{ base_path }}/logoutdms" class="text-gray-600 hover:text-red-500 transition-colors text-sm">
+                    <a href="{{ base_path }}/logoutdms" class="btn btn-ghost btn-sm hover:!text-red-400" title="Abmelden" aria-label="Abmelden">
                         <i class="fas fa-sign-out-alt"></i>
                     </a>
                     {% endif %}
@@ -244,18 +556,21 @@
     </div>
 
     <!-- Main Content -->
-    <div class="relative z-10 w-full px-4 sm:px-6 lg:px-8 py-8">
-        {% with messages = get_flashed_messages() %}
+    <main id="main-content" class="relative z-10 w-full px-4 sm:px-6 lg:px-8 py-8">
+        {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-        <div class="mb-6 space-y-2">
-            {% for message in messages %}
-            <div class="px-4 py-3 rounded-lg bg-gray-800 border border-gray-700 text-sm text-gray-200">{{ message }}</div>
+        <div class="mb-6 space-y-2 w-full">
+            {% for category, message in messages %}
+            <div class="alert {% if category == 'error' %}alert-error{% elif category == 'success' %}alert-success{% endif %}">
+                <i class="fas {% if category == 'error' %}fa-circle-exclamation{% elif category == 'success' %}fa-circle-check{% else %}fa-circle-info{% endif %} mt-0.5"></i>
+                <span>{{ message }}</span>
+            </div>
             {% endfor %}
         </div>
         {% endif %}
         {% endwith %}
         {% block content %}{% endblock %}
-    </div>
+    </main>
 
     <script>
         const STORAGE_KEY = 'warehouse_filters';
@@ -361,6 +676,15 @@
             });
 
             initNotifications();
+
+            const mobileNavBtn = document.getElementById('mobileNavBtn');
+            const mobileNav = document.getElementById('mobileNav');
+            if (mobileNavBtn && mobileNav) {
+                mobileNavBtn.addEventListener('click', () => {
+                    mobileNav.classList.toggle('hidden');
+                    mobileNavBtn.setAttribute('aria-expanded', String(!mobileNav.classList.contains('hidden')));
+                });
+            }
         });
         
         function handleGroupChange() {
@@ -634,14 +958,14 @@
                     
                     return `
                         <div class="p-4 rounded-2xl border transition-all ${isUnread 
-                            ? 'bg-blue-100 border-gray-700/30' 
+                            ? 'bg-gray-100 border-gray-700/30' 
                             : 'bg-gray-900 border-white/5'}" 
                             onclick="markAsRead('${notification.id}')">
                             <div class="flex gap-3.5">
                                 <div class="flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center ${isUpdate 
                                     ? 'bg-gold-200' 
-                                    : 'bg-blue-200'}">
-                                    <i class="fas ${isUpdate ? 'fa-download text-gold-500' : 'fa-info-circle text-blue-500'} text-sm"></i>
+                                    : 'bg-gray-200'}">
+                                    <i class="fas ${isUpdate ? 'fa-download text-gold-500' : 'fa-info-circle text-gray-500'} text-sm"></i>
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <p class="text-[13px] leading-relaxed mb-1.5 ${isUnread ? 'text-white' : 'text-gray-500'}">${notification.message}</p>
@@ -652,7 +976,7 @@
                                         </span>
                                     ` : ''}
                                 </div>
-                                ${isUnread ? '<div class="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0 mt-1"></div>' : ''}
+                                ${isUnread ? '<div class="w-2 h-2 rounded-full bg-gray-500 flex-shrink-0 mt-1"></div>' : ''}
                             </div>
                         </div>
                     `;
@@ -696,5 +1020,59 @@
             setInterval(loadAllNotifications, 5 * 60 * 1000);
         }
     </script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-multi-select]').forEach(function (root) {
+        const trigger = root.querySelector('[data-multi-trigger]');
+        const panel = root.querySelector('[data-multi-panel]');
+        const label = root.querySelector('[data-multi-label]');
+        const search = root.querySelector('[data-multi-search]');
+        const inputs = Array.from(root.querySelectorAll('[data-multi-input]'));
+        const placeholder = root.dataset.placeholder || 'Auswählen…';
+
+        function refresh() {
+            const selected = inputs.filter(i => i.checked).map(i => {
+                const opt = i.closest('[data-multi-option]');
+                return opt ? opt.dataset.label : i.value;
+            });
+            if (!selected.length) {
+                label.textContent = placeholder;
+                label.className = 'truncate text-gray-400';
+            } else if (selected.length <= 2) {
+                label.textContent = selected.join(', ');
+                label.className = 'truncate text-gray-200';
+            } else {
+                label.textContent = selected.length + ' ausgewählt';
+                label.className = 'truncate text-gray-200';
+            }
+        }
+
+        trigger.addEventListener('click', function () {
+            const willOpen = panel.classList.contains('hidden');
+            document.querySelectorAll('[data-multi-panel]').forEach(p => p.classList.add('hidden'));
+            if (willOpen) {
+                panel.classList.remove('hidden');
+                if (search) search.focus();
+            }
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!root.contains(e.target)) panel.classList.add('hidden');
+        });
+
+        inputs.forEach(i => i.addEventListener('change', refresh));
+        if (search) {
+            search.addEventListener('input', function () {
+                const q = search.value.toLowerCase();
+                root.querySelectorAll('[data-multi-option]').forEach(function (opt) {
+                    opt.style.display = opt.textContent.toLowerCase().includes(q) ? '' : 'none';
+                });
+            });
+        }
+        refresh();
+    });
+});
+</script>
 </body>
 </html>

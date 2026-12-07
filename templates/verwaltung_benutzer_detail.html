@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="w-full">
+    <a href="{{ url_for('verwaltung_benutzer') }}" class="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white mb-4">
+        <i class="fas fa-arrow-left"></i>Benutzer
+    </a>
+
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+            <h1 class="page-title"><i class="fas fa-user text-sky-400"></i>{{ user.name }}</h1>
+            <p class="page-subtitle">
+                Benutzer-ID: <span class="font-mono">{{ user.id }}</span>
+                · Erstellt von: {{ user.created_by_name or '—' }}
+            </p>
+        </div>
+        <span class="badge {% if user.role == 'admin' %}badge-info{% endif %}">
+            {{ 'Admin' if user.role == 'admin' else 'Benutzer' }}
+        </span>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <!-- Stammdaten -->
+        <div class="card">
+            <div class="card-header"><span>Stammdaten</span></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('update_user_name', user_id=user.id) }}">
+                    <label class="label" for="edit_name">Vor- und Nachname</label>
+                    <input type="text" id="edit_name" name="name" value="{{ user.name }}"
+                           class="input mb-3" required>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i>Name speichern
+                    </button>
+                </form>
+
+                <hr class="border-gray-800 my-5">
+
+                <form method="POST" action="{{ url_for('set_user_role', user_id=user.id) }}">
+                    <label class="label" for="edit_role">Rolle</label>
+                    <select id="edit_role" name="role" class="select mb-3" {% if user.id == session.user_id %}disabled{% endif %}>
+                        <option value="user" {% if user.role != 'admin' %}selected{% endif %}>Benutzer</option>
+                        <option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Admin</option>
+                    </select>
+                    {% if user.id == session.user_id %}
+                    <p class="text-xs text-gray-500 mb-3">Die eigene Rolle kann nicht geändert werden.</p>
+                    {% else %}
+                    <button type="submit" class="btn btn-secondary">
+                        <i class="fas fa-user-shield"></i>Rolle speichern
+                    </button>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+
+        <!-- Passwort -->
+        <div class="card">
+            <div class="card-header"><span>Passwort</span></div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('reset_user_password', user_id=user.id) }}">
+                    <label class="label" for="new_password">Neues Passwort</label>
+                    <input type="password" id="new_password" name="password" placeholder="Neues Passwort"
+                           class="input mb-3" autocomplete="new-password" required>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-key"></i>Passwort setzen
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        {% if user.id not in (session.user_id, 'TMS-T') %}
+        <!-- Löschen -->
+        <div class="card border-red-900/50 lg:col-span-2">
+            <div class="card-header"><span class="text-red-300">Benutzer löschen</span></div>
+            <div class="card-body flex flex-wrap items-center justify-between gap-3">
+                <p class="text-sm text-gray-400">Der Benutzer wird dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden.</p>
+                <form method="POST" action="{{ url_for('delete_user', user_id=user.id) }}"
+                      onsubmit="return confirm('Benutzer wirklich löschen?')">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-trash"></i>Benutzer löschen
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

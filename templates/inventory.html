@@ -29,7 +29,7 @@
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 mb-4">
         <div>
             <label class="block text-sm font-medium text-gray-300 mb-2">
-                <i class="fas fa-search mr-1 text-blue-400"></i>Suche
+                <i class="fas fa-search mr-1 text-gray-400"></i>Suche
             </label>
             <input type="text" id="search-input" value="{{ search }}" placeholder="Geräte suchen..."
                    class="w-full p-3 bg-gray-800 rounded-xl border border-gray-700 focus:border-gray-700 focus:outline-none transition text-gray-100">
@@ -87,7 +87,7 @@
         
         <div>
             <label class="block text-sm font-medium text-gray-300 mb-2">
-                <i class="fas fa-layer-group mr-1 text-pink-400"></i>Gruppierung
+                <i class="fas fa-layer-group mr-1 text-violet-400"></i>Gruppierung
             </label>
             <select id="group-select" class="w-full p-3 bg-gray-800 rounded-xl border border-gray-700 focus:border-gray-700 focus:outline-none transition text-gray-100">
                 <option value="none" {% if not group_by or group_by == 'none' %}selected{% endif %}>Keine</option>
@@ -173,8 +173,8 @@
                                 </span>
                             </div>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-gray-400">
-                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="inventory-label-select accent-pink-500" value="{{ device[0] }}">Etikett</label>
-                                <div><i class="fas fa-barcode mr-2 text-blue-400"></i>{{ device[2] }}</div>
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="inventory-label-select accent-violet-500" value="{{ device[0] }}">Etikett</label>
+                                <div><i class="fas fa-barcode mr-2 text-gray-400"></i>{{ device[2] }}</div>
                                 <div><i class="fas fa-map-marker-alt mr-2 text-green-400"></i>{{ device[3] }}</div>
                                 <div><i class="fas fa-door-open mr-2 text-orange-400"></i>Raum: {{ device[19] or '—' }}</div>
                                 <div><i class="fas fa-cog mr-2 text-purple-400"></i>{{ device[7] or 'N/A' }}</div>
@@ -215,8 +215,8 @@
                         </span>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-gray-400">
-                        <label class="inline-flex items-center gap-2"><input type="checkbox" class="inventory-label-select accent-pink-500" value="{{ device[0] }}">Etikett</label>
-                        <div><i class="fas fa-barcode mr-2 text-blue-400"></i>{{ device[2] }}</div>
+                        <label class="inline-flex items-center gap-2"><input type="checkbox" class="inventory-label-select accent-violet-500" value="{{ device[0] }}">Etikett</label>
+                        <div><i class="fas fa-barcode mr-2 text-gray-400"></i>{{ device[2] }}</div>
                         <div><i class="fas fa-map-marker-alt mr-2 text-green-400"></i>{{ device[3] }}</div>
                         <div><i class="fas fa-door-open mr-2 text-orange-400"></i>Raum: {{ device[19] or '—' }}</div>
                         <div><i class="fas fa-cog mr-2 text-purple-400"></i>{{ device[7] or 'N/A' }}</div>

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="max-w-2xl mx-auto px-4 sm:px-0">
+<div class="w-full">
     <!-- Compact Header -->
     <h1 class="text-2xl sm:text-3xl font-bold text-center mb-6 sm:mb-8 flex items-center justify-center gap-2 sm:gap-3">
         <i class="fas fa-hand-holding text-xl sm:text-2xl"></i>
@@ -28,8 +28,8 @@
             <!-- Regenerate Missing Slips -->
             <div class="bg-gray-700/50 p-4 rounded-lg border border-gray-600">
                 <div class="flex items-start gap-3">
-                    <div class="flex-shrink-0 w-10 h-10 bg-blue-500/20 rounded-lg flex items-center justify-center">
-                        <i class="fas fa-redo text-blue-400"></i>
+                    <div class="flex-shrink-0 w-10 h-10 bg-gray-500/20 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-redo text-gray-400"></i>
                     </div>
                     <div class="flex-1 min-w-0">
                         <h3 class="font-semibold text-gray-100 text-sm sm:text-base mb-1">
@@ -39,7 +39,7 @@
                             Generiere alle fehlenden Auslei-Scheine neu. 
                         </p>
                         <form method="POST" action="{{ url_for('admin_regenerate_missing_slips') }}">
-                            <button type="submit" class="inline-flex items-center px-3 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg text-xs sm:text-sm font-medium transition-colors touch-manipulation">
+                            <button type="submit" class="inline-flex items-center px-3 py-2 bg-gray-600 hover:bg-gray-700 active:bg-gray-800 rounded-lg text-xs sm:text-sm font-medium transition-colors touch-manipulation">
                                 <i class="fas fa-redo mr-2"></i>
                                 Fehlende Scheine regenerieren
                             </button>
@@ -89,7 +89,7 @@
                            class="w-20 bg-gray-800 rounded-lg px-2 py-2 text-center text-sm sm:text-base text-gray-100 focus:outline-none border border-gray-600">
                 </div>
                 <button type="submit" name="add_device"
-                        class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 active:bg-blue-800 px-6 py-3 rounded-lg sm:rounded-xl font-semibold transition-colors touch-manipulation text-sm sm:text-base">
+                        class="w-full sm:w-auto bg-gray-600 hover:bg-gray-700 active:bg-gray-800 px-6 py-3 rounded-lg sm:rounded-xl font-semibold transition-colors touch-manipulation text-sm sm:text-base">
                     <i class="fas fa-plus mr-2"></i>Hinzufügen
                 </button>
             </div>
@@ -118,7 +118,7 @@
                         <label class="text-xs text-gray-400 whitespace-nowrap">Menge</label>
                         <input type="number" name="quantity" min="1" max="{{ device.max_quantity }}" value="{{ device.quantity }}"
                                class="w-16 p-2 bg-gray-800 rounded-lg border border-gray-600 text-center text-sm text-gray-100 focus:outline-none">
-                        <button type="submit" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg text-xs font-medium text-white transition-colors touch-manipulation">
+                        <button type="submit" class="px-3 py-2 bg-gray-600 hover:bg-gray-700 active:bg-gray-800 rounded-lg text-xs font-medium text-white transition-colors touch-manipulation">
                             OK
                         </button>
                     </form>
@@ -138,7 +138,7 @@
             {% if system_type == 'institutional' %}
             <div>
                 <label class="block text-xs sm:text-sm font-medium text-gray-300 mb-1.5">
-                    <i class="fas fa-user mr-1 text-blue-400"></i>Name des Ausleihers *
+                    <i class="fas fa-user mr-1 text-gray-400"></i>Name des Ausleihers *
                 </label>
                 <input type="text" name="borrower_name" placeholder="Name eingeben" required
                        class="w-full p-2.5 sm:p-3 bg-gray-700 rounded-lg sm:rounded-xl focus:border-gray-700 focus:outline-none border border-gray-600 text-gray-100 text-sm sm:text-base">

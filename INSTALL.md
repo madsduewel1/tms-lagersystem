@@ -1,12 +1,22 @@
-# Installationsanleitung: DMS Lagersystem unter `/lagersystem`
+# Installationsanleitung: TMS Lagersystem unter `/lagersystem`
 
 ## Schnellstart
 
+**Neuinstallation** (Systempakete, MariaDB, Env-Datei, systemd, Apache):
+
 ```bash
-sudo ./install_update.sh
+sudo ./install.sh
 ```
 
-Das Skript installiert Pakete, legt `/etc/lagersystem.env` und MariaDB-Grants an, rollt den Code nach `/lagersystem` und `/srv/tms-lagersystem` aus, schreibt systemd-Unit und Apache-Vhost und restartet die Dienste. Für reine Code-Updates: `sudo ./install/update.sh --no-apt`.
+**Update einer bestehenden Installation** (Code synchronisieren, DB-Zugangsdaten abgleichen, Dienste neu starten):
+
+```bash
+sudo ./update.sh
+```
+
+`update.sh` liest die bestehende `/etc/lagersystem.env`, übernimmt das dortige DB-Passwort und gleicht den MariaDB-Benutzer automatisch darauf an. Es synchronisiert die Dateien nach `/lagersystem`, startet Gunicorn neu, lädt Apache neu und prüft die Erreichbarkeit. Fehlt die Env-Datei, startet es automatisch `install.sh`.
+
+Optionen: `--no-pull`, `--no-restart`, `--install-deps`, `--dry-run`. `install_update.sh` bleibt als Kompatibilitäts-Wrapper erhalten und wählt automatisch Installation oder Update.
 
 ## 1. Zielarchitektur
 
@@ -102,7 +112,7 @@ Wichtig: `BOOTSTRAP_ADMIN_ID` / `BOOTSTRAP_ADMIN_PASSWORD` legen **nur beim erst
 
 ```ini
 [Unit]
-Description=DMS Lagersystem
+Description=TMS Lagersystem
 After=network.target mariadb.service
 
 [Service]
@@ -197,6 +207,14 @@ Im Browser anmelden, danach die `BOOTSTRAP_*`-Zeilen aus `/etc/lagersystem.env` 
 - Self-Update ist standardmäßig deaktiviert. Nur bei Bedarf `ENABLE_SELF_UPDATE=1` setzen; die Route `/update` erfordert dann Administrationsrechte und POST.
 - Backups: Vollständiger Systemexport als ZIP über `/lagersystem/verwaltung/system-export`; zusätzlich `mysqldump` für alle Schemas. Vor einem Systemimport wird automatisch ein ZIP unter `system_backups/` angelegt.
 - Update des Codes:
+
+```bash
+sudo /lagersystem/update.sh
+# optional: Abhängigkeiten aktualisieren
+sudo /lagersystem/update.sh --install-deps
+```
+
+Manuell (ohne Skript):
 
 ```bash
 cd /lagersystem

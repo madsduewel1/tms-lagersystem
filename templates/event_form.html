@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="max-w-5xl mx-auto px-4 sm:px-0 pb-8">
+<div class="w-full pb-8">
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
             <h1 class="text-2xl sm:text-3xl font-semibold flex items-center gap-3">
-                <i class="fas fa-calendar-plus text-pink-400"></i>
+                <i class="fas fa-calendar-plus text-violet-400"></i>
                 <span>{{ 'Event bearbeiten' if mode == 'edit' else 'Neues Event' }}</span>
             </h1>
             <p class="text-sm text-gray-500 mt-1">Veranstaltung anlegen und benötigte Geräte auswählen</p>
@@ -21,7 +21,7 @@
         <!-- Grunddaten -->
         <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 sm:p-6">
             <h2 class="text-sm font-medium text-gray-300 mb-4 flex items-center gap-2">
-                <i class="fas fa-info-circle text-blue-400"></i>Grunddaten
+                <i class="fas fa-info-circle text-gray-400"></i>Grunddaten
             </h2>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -30,7 +30,7 @@
                     <input type="text" id="event_name" name="name" required
                            value="{{ event.name if event else '' }}"
                            placeholder="z. B. Sommerkonzert"
-                           class="w-full p-3 bg-gray-800 rounded-lg border border-gray-700 focus:border-pink-500 focus:outline-none">
+                           class="w-full p-3 bg-gray-800 rounded-lg border border-gray-700 focus:border-violet-500 focus:outline-none">
                 </div>
 
                 <div>
@@ -38,7 +38,7 @@
                     <input type="text" id="event_organizer" name="organizer"
                            value="{{ event.organizer or '' if event else '' }}"
                            placeholder="z. B. Stadtwerke"
-                           class="w-full p-3 bg-gray-800 rounded-lg border border-gray-700 focus:border-pink-500 focus:outline-none">
+                           class="w-full p-3 bg-gray-800 rounded-lg border border-gray-700 focus:border-violet-500 focus:outline-none">
                 </div>
 
                 <div class="sm:col-span-2">
@@ -47,7 +47,7 @@
                         {% for lager in lagers %}
                         <label class="flex items-center gap-3 p-3 bg-gray-800 rounded-lg border border-gray-700 cursor-pointer hover:border-gray-600">
                             <input type="checkbox" name="lager_ids" value="{{ lager[0] }}"
-                                   class="event-lager-check w-4 h-4 accent-pink-500"
+                                   class="event-lager-check w-4 h-4 accent-violet-500"
                                    {% if lager[0] in selected_lager_ids %}checked{% endif %}>
                             <span class="text-sm text-gray-200">{{ lager[1] }}</span>
                         </label>
@@ -59,21 +59,21 @@
                     <label class="block text-xs text-gray-400 mb-2" for="event_start">Beginn</label>
                     <input type="datetime-local" id="event_start" name="start_at" required
                            value="{{ event.start_at[:16]|replace(' ', 'T') if event and event.start_at else '' }}"
-                           class="w-full p-3 bg-gray-800 rounded-lg border border-gray-700 focus:border-pink-500 focus:outline-none">
+                           class="w-full p-3 bg-gray-800 rounded-lg border border-gray-700 focus:border-violet-500 focus:outline-none">
                 </div>
 
                 <div>
                     <label class="block text-xs text-gray-400 mb-2" for="event_end">Ende</label>
                     <input type="datetime-local" id="event_end" name="end_at" required
                            value="{{ event.end_at[:16]|replace(' ', 'T') if event and event.end_at else '' }}"
-                           class="w-full p-3 bg-gray-800 rounded-lg border border-gray-700 focus:border-pink-500 focus:outline-none">
+                           class="w-full p-3 bg-gray-800 rounded-lg border border-gray-700 focus:border-violet-500 focus:outline-none">
                 </div>
 
                 <div class="sm:col-span-2">
                     <label class="block text-xs text-gray-400 mb-2" for="event_description">Beschreibung</label>
                     <textarea id="event_description" name="description" rows="3"
                               placeholder="Ablauf, Hinweise, Aufbauort…"
-                              class="w-full p-3 bg-gray-800 rounded-lg border border-gray-700 focus:border-pink-500 focus:outline-none">{{ event.description or '' if event else '' }}</textarea>
+                              class="w-full p-3 bg-gray-800 rounded-lg border border-gray-700 focus:border-violet-500 focus:outline-none">{{ event.description or '' if event else '' }}</textarea>
                 </div>
             </div>
         </div>
@@ -96,7 +96,7 @@
         <!-- Geräteauswahl -->
         <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 sm:p-6">
             <h2 class="text-sm font-medium text-gray-300 mb-1 flex items-center gap-2">
-                <i class="fas fa-boxes-stacked text-pink-400"></i>Cases &amp; Geräte
+                <i class="fas fa-boxes-stacked text-violet-400"></i>Cases &amp; Geräte
             </h2>
             <p class="text-xs text-gray-500 mb-4">
                 Wähle ein oder mehrere Lager. Cases übernehmen automatisch ihre Geräte; Barcodes lassen sich per Kamera oder Eingabe hinzufügen.
@@ -109,11 +109,11 @@
             <div id="selectionArea" class="hidden space-y-5">
                 <div class="flex flex-wrap gap-2 items-center">
                     <input type="text" id="eventBarcodeInput" placeholder="Geräte- oder Case-Barcode eingeben"
-                           class="flex-1 min-w-[220px] bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 focus:border-pink-500 focus:outline-none">
+                           class="flex-1 min-w-[220px] bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 focus:border-violet-500 focus:outline-none">
                     <button type="button" id="eventBarcodeAdd" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm">
                         <i class="fas fa-plus mr-1"></i>Hinzufügen
                     </button>
-                    <button type="button" id="eventScanStart" class="px-4 py-2 bg-pink-600 hover:bg-pink-700 rounded-lg text-sm">
+                    <button type="button" id="eventScanStart" class="px-4 py-2 bg-violet-600 hover:bg-violet-700 rounded-lg text-sm">
                         <i class="fas fa-qrcode mr-1"></i>QR scannen
                     </button>
                 </div>
@@ -128,7 +128,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
                         <h3 class="text-xs uppercase tracking-widest text-gray-500">Geräte</h3>
                         <input type="text" id="deviceSearch" placeholder="Geräte filtern…"
-                               class="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-200 focus:border-pink-500 focus:outline-none">
+                               class="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-200 focus:border-violet-500 focus:outline-none">
                     </div>
                     <div id="devicesContainer" class="space-y-2 max-h-[60vh] overflow-y-auto pr-1"></div>
                 </div>
@@ -137,7 +137,7 @@
 
         <div class="flex flex-col sm:flex-row gap-3">
             <button type="submit"
-                    class="flex-1 bg-pink-600 hover:bg-pink-700 p-3 rounded-lg font-medium transition">
+                    class="flex-1 bg-violet-600 hover:bg-violet-700 p-3 rounded-lg font-medium transition">
                 <i class="fas fa-save mr-2"></i>{{ 'Änderungen speichern' if mode == 'edit' else 'Event erstellen' }}
             </button>
             <a href="{{ base_path }}/events"
@@ -186,14 +186,14 @@ const EVENT_INITIAL = {
  }
  function render(){
    const cs=allCases(),ds=allDevices();
-   casesBox.innerHTML=cs.length?cs.map(c=>{const ck=key(c.lager_id,c.id),yes=state.cases.has(ck),blocked=c.status==='defekt'||c.has_defect;return `<label class="flex gap-3 p-3 bg-gray-800 rounded-lg border border-gray-700 cursor-pointer"><input type="checkbox" name="case_ids" value="${esc(ck)}" data-lager="${esc(c.lager_id)}" data-id="${c.id}" class="case-check accent-pink-500" ${yes?'checked':''} ${!yes&&blocked?'disabled':''}><span class="text-sm">${esc(c.name)} <small class="text-pink-300">${esc(lagerName(c.lager_id))}</small><br><small class="font-mono text-gray-500">${esc(c.barcode||'')}</small> ${badge(c.status)}${c.has_defect?'<small class="block text-red-400">Enthält defektes Gerät</small>':''}<small class="block text-gray-500">${c.device_ids.length} Geräte</small></span></label>`;}).join(''):'<p class="text-sm text-gray-500">Keine Cases in den ausgewählten Lagern.</p>';
+   casesBox.innerHTML=cs.length?cs.map(c=>{const ck=key(c.lager_id,c.id),yes=state.cases.has(ck),blocked=c.status==='defekt'||c.has_defect;return `<label class="flex gap-3 p-3 bg-gray-800 rounded-lg border border-gray-700 cursor-pointer"><input type="checkbox" name="case_ids" value="${esc(ck)}" data-lager="${esc(c.lager_id)}" data-id="${c.id}" class="case-check accent-violet-500" ${yes?'checked':''} ${!yes&&blocked?'disabled':''}><span class="text-sm">${esc(c.name)} <small class="text-violet-300">${esc(lagerName(c.lager_id))}</small><br><small class="font-mono text-gray-500">${esc(c.barcode||'')}</small> ${badge(c.status)}${c.has_defect?'<small class="block text-red-400">Enthält defektes Gerät</small>':''}<small class="block text-gray-500">${c.device_ids.length} Geräte</small></span></label>`;}).join(''):'<p class="text-sm text-gray-500">Keine Cases in den ausgewählten Lagern.</p>';
    const filtered=ds.filter(d=>!searchTerm||[d.name,d.barcode,d.case_name,lagerName(d.lager_id)].some(v=>String(v||'').toLowerCase().includes(searchTerm)));
    const groups=groupDevices(filtered);
    devicesBox.innerHTML=groups.length?groups.map(g=>{
      const stock=groupStock(g),qty=groupQty(g),all=stock>0&&qty>=stock,defective=g.devices.filter(d=>d.status==='defekt').length;
      const barcodes=g.devices.map(d=>d.barcode).filter(Boolean).join(', ');
      const hidden=g.devices.map(d=>{const q=state.devices.get(key(g.lager_id,d.id));return q?`<input type="hidden" name="device_ids" value="${esc(g.lager_id+':'+d.id)}"><input type="hidden" name="quantity_${esc(g.lager_id)}_${d.id}" value="${q}">`:'';}).join('');
-     return `<div class="flex flex-wrap items-center gap-3 p-3 bg-gray-800 rounded-lg border border-gray-700"><label class="flex items-center gap-3 flex-1"><input type="checkbox" class="device-group-check accent-pink-500" data-group="${esc(g.key)}" ${all?'checked':''}><span class="text-sm">${esc(g.name)} <small class="text-pink-300">${esc(lagerName(g.lager_id))}</small><br><small class="font-mono text-gray-500">${esc(barcodes)}</small><small class="block text-gray-500">Bestand: ${stock}${g.devices.length>1?` · ${g.devices.length} IDs`:''}${qty?` · ausgewählt: ${qty}`:''}</small>${g.case_name?`<small class="block text-gray-500">Case: ${esc(g.case_name)}</small>`:''}${defective?`<small class="block text-red-400">${defective} defekt</small>`:''}</span></label><label class="text-xs">Menge <input type="number" class="device-group-qty w-20 p-2 bg-gray-900 rounded border border-gray-700 text-center" data-group="${esc(g.key)}" min="0" max="${stock}" value="${qty||stock}" ${qty?'':'disabled'}></label>${hidden}</div>`;
+     return `<div class="flex flex-wrap items-center gap-3 p-3 bg-gray-800 rounded-lg border border-gray-700"><label class="flex items-center gap-3 flex-1"><input type="checkbox" class="device-group-check accent-violet-500" data-group="${esc(g.key)}" ${all?'checked':''}><span class="text-sm">${esc(g.name)} <small class="text-violet-300">${esc(lagerName(g.lager_id))}</small><br><small class="font-mono text-gray-500">${esc(barcodes)}</small><small class="block text-gray-500">Bestand: ${stock}${g.devices.length>1?` · ${g.devices.length} IDs`:''}${qty?` · ausgewählt: ${qty}`:''}</small>${g.case_name?`<small class="block text-gray-500">Case: ${esc(g.case_name)}</small>`:''}${defective?`<small class="block text-red-400">${defective} defekt</small>`:''}</span></label><label class="text-xs">Menge <input type="number" class="device-group-qty w-20 p-2 bg-gray-900 rounded border border-gray-700 text-center" data-group="${esc(g.key)}" min="0" max="${stock}" value="${qty||stock}" ${qty?'':'disabled'}></label>${hidden}</div>`;
    }).join(''):'<p class="text-sm text-gray-500">Keine passenden Geräte.</p>';
    devicesBox.querySelectorAll('.device-group-check').forEach(x=>{const g=groups.find(z=>z.key===x.dataset.group);if(!g)return;const stock=groupStock(g),qty=groupQty(g);x.indeterminate=qty>0&&qty<stock;});
    casesBox.querySelectorAll('.case-check').forEach(x=>x.addEventListener('change',e=>{const l=e.target.dataset.lager,id=Number(e.target.dataset.id),c=dataByLager.get(l)?.cases.find(z=>z.id===id);if(!c)return;if(e.target.checked){state.cases.add(key(l,id));c.device_ids.forEach(i=>{const d=dataByLager.get(l).devices.find(z=>z.id===i);if(d)state.devices.set(key(l,i),d.quantity);});}else{state.cases.delete(key(l,id));c.device_ids.forEach(i=>state.devices.delete(key(l,i)));}render();}));

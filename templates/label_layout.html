@@ -150,12 +150,12 @@
         <div class="flex-shrink-0 bg-gray-800 px-6 py-4 border-b border-gray-700">
             <div class="flex justify-between items-center">
                 <h1 class="text-2xl font-bold">
-                    <i class="fas fa-tags mr-3 text-blue-500"></i>{{ title }}
+                    <i class="fas fa-tags mr-3 text-gray-500"></i>{{ title }}
                 </h1>
                 <div class="flex space-x-3">
                     <input type="text" id="labelName" value="{{ label_name }}" placeholder="Label Name" 
                            class="px-3 py-2 bg-gray-700 rounded text-sm">
-                    <button onclick="saveLayout()" class="bg-blue-600 hover:bg-green-700 px-3 py-2 rounded text-sm font-semibold transition">
+                    <button onclick="saveLayout()" class="bg-gray-600 hover:bg-green-700 px-3 py-2 rounded text-sm font-semibold transition">
                         <i class="fas fa-save mr-1"></i>Speichern
                     </button>
                     <a href="{{ url_for('label_layout') }}" class="bg-gray-600 hover:bg-gray-700 px-3 py-2 rounded text-sm font-semibold transition">
@@ -202,77 +202,77 @@
                             <i class="fas fa-toolbox mr-2"></i>Felder
                         </h3>
                         <div class="space-y-2">
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="qr" draggable="true">
-                                <i class="fas fa-qrcode mr-3 text-blue-400"></i>QR Code
+                                <i class="fas fa-qrcode mr-3 text-gray-400"></i>QR Code
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="name" draggable="true">
                                 <i class="fas fa-tag mr-3 text-green-400"></i>Gerätename
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="barcode" draggable="true">
                                 <i class="fas fa-barcode mr-3 text-yellow-400"></i>Barcode
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="modell" draggable="true">
-                                <i class="fas fa-microchip mr-3 text-cyan-400"></i>Modell
+                                <i class="fas fa-microchip mr-3 text-gray-400"></i>Modell
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="instrumentenart" draggable="true">
-                                <i class="fas fa-tools mr-3 text-pink-400"></i>Kategorie
+                                <i class="fas fa-tools mr-3 text-violet-400"></i>Kategorie
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="seriennummer" draggable="true">
-                                <i class="fas fa-hashtag mr-3 text-teal-400"></i>Seriennummer
+                                <i class="fas fa-hashtag mr-3 text-gray-400"></i>Seriennummer
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="location" draggable="true">
                                 <i class="fas fa-map-marker-alt mr-3 text-red-400"></i>Lagerplatz
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="lagerort" draggable="true">
                                 <i class="fas fa-door-open mr-3 text-orange-300"></i>Lagerort / Raum
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="gewicht" draggable="true">
                                 <i class="fas fa-weight-hanging mr-3 text-lime-300"></i>Gewicht
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="beschreibung" draggable="true">
                                 <i class="fas fa-align-left mr-3 text-gray-400"></i>Beschreibung
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="kaufdatum" draggable="true">
-                                <i class="fas fa-calendar mr-3 text-blue-300"></i>Kaufdatum
+                                <i class="fas fa-calendar mr-3 text-gray-300"></i>Kaufdatum
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="preis" draggable="true">
                                 <i class="fas fa-euro-sign mr-3 text-green-300"></i>Preis
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="borrower_name" draggable="true">
                                 <i class="fas fa-user mr-3 text-purple-300"></i>Ausgeliehen an
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="class" draggable="true">
                                 <i class="fas fa-graduation-cap mr-3 text-purple-400"></i>Klasse
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="email" draggable="true">
-                                <i class="fas fa-envelope mr-3 text-blue-500"></i>E-Mail
+                                <i class="fas fa-envelope mr-3 text-gray-500"></i>E-Mail
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="borrow_date" draggable="true">
                                 <i class="fas fa-calendar-check mr-3 text-yellow-300"></i>Ausleihdatum
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="destination" draggable="true">
                                 <i class="fas fa-map-pin mr-3 text-red-300"></i>Zielort
                             </div>
-                            <div class="draggable bg-blue-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
+                            <div class="draggable bg-gray-700 p-3 rounded cursor-pointer hover:bg-gray-600 transition flex items-center" 
                                  data-field-type="text" draggable="true">
-                                <i class="fas fa-font mr-3 text-indigo-400"></i>Textfeld
+                                <i class="fas fa-font mr-3 text-gray-400"></i>Textfeld
                             </div>
                         </div>
                     </div>

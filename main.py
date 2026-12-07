@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, session, jsonify, send_file, flash, abort
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify, send_file, flash, abort, has_request_context
 from flask_cors import CORS
 from config import Config
 from markupsafe import Markup
@@ -106,6 +106,10 @@ def init_user_db():
     c.execute('''CREATE TABLE IF NOT EXISTS lager
                  (id VARCHAR(100) PRIMARY KEY, name VARCHAR(255) NOT NULL, created_by VARCHAR(100),
                    access_users TEXT, system_type VARCHAR(50) DEFAULT 'personal')''')
+    try:
+        c.execute("ALTER TABLE lager ADD COLUMN access_groups TEXT")
+    except Exception:
+        pass
     c.execute('''CREATE TABLE IF NOT EXISTS user_groups
                  (id INTEGER PRIMARY KEY AUTO_INCREMENT,
                   name VARCHAR(255) NOT NULL UNIQUE,
@@ -118,6 +122,15 @@ def init_user_db():
                  (group_id INTEGER NOT NULL,
                   user_id VARCHAR(100) NOT NULL,
                   PRIMARY KEY (group_id, user_id))''')
+    c.execute('''CREATE TABLE IF NOT EXISTS audit_log
+                 (id INTEGER PRIMARY KEY AUTO_INCREMENT,
+                  user_id VARCHAR(100),
+                  user_name VARCHAR(255),
+                  action VARCHAR(100) NOT NULL,
+                  details TEXT,
+                  ip_address VARCHAR(64),
+                  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                  INDEX idx_audit_created_at (created_at))''')
     bootstrap_id = os.environ.get('BOOTSTRAP_ADMIN_ID')
     bootstrap_password = os.environ.get('BOOTSTRAP_ADMIN_PASSWORD')
     if bootstrap_id and bootstrap_password:
@@ -298,6 +311,36 @@ def set_setting(key, value):
     conn.close()
 
 
+def _audit_user_name(user_id):
+    if not user_id:
+        return None
+    conn = get_users_conn()
+    c = conn.cursor()
+    c.execute("SELECT name FROM users WHERE id = ?", (user_id,))
+    row = c.fetchone()
+    conn.close()
+    return row[0] if row else None
+
+
+def log_action(action, details='', user_id=None, user_name=None):
+    """Schreibt einen Eintrag ins Audit-Log. Fehler dürfen den Request nie abbrechen."""
+    try:
+        uid = user_id if user_id is not None else session.get('user_id')
+        uname = user_name if user_name is not None else session.get('user_name')
+        if uid and not uname:
+            uname = _audit_user_name(uid)
+        ip = request.remote_addr if has_request_context() else None
+        conn = get_users_conn()
+        c = conn.cursor()
+        c.execute("""INSERT INTO audit_log (user_id, user_name, action, details, ip_address)
+                     VALUES (?, ?, ?, ?, ?)""",
+                  (uid, uname, action, details or '', ip))
+        conn.commit()
+        conn.close()
+    except Exception:
+        app.logger.exception('Audit-Log konnte nicht geschrieben werden')
+
+
 def event_requests_enabled():
     return get_setting('event_requests_enabled', '0') == '1'
 
@@ -438,8 +481,11 @@ def get_accessible_lagers(user_id, admin=False):
     if admin:
         c.execute("SELECT id, name FROM lager ORDER BY name")
     else:
-        c.execute("SELECT id, name FROM lager WHERE created_by = ? OR FIND_IN_SET(?, access_users) > 0 ORDER BY name",
-                  (user_id, user_id))
+        c.execute("""SELECT id, name FROM lager
+                       WHERE created_by = ? OR FIND_IN_SET(?, access_users) > 0
+                          OR EXISTS (SELECT 1 FROM user_group_members ugm
+                                     WHERE ugm.user_id = ? AND FIND_IN_SET(ugm.group_id, access_groups) > 0)
+                       ORDER BY name""", (user_id, user_id, user_id))
     rows = c.fetchall()
     conn.close()
     return rows
@@ -451,8 +497,11 @@ def user_has_lager_access(lager_id, user_id, admin=False):
     if admin:
         c.execute("SELECT id FROM lager WHERE id = ?", (lager_id,))
     else:
-        c.execute("SELECT id FROM lager WHERE id = ? AND (created_by = ? OR FIND_IN_SET(?, access_users) > 0)",
-                  (lager_id, user_id, user_id))
+        c.execute("""SELECT id FROM lager
+                       WHERE id = ? AND (created_by = ? OR FIND_IN_SET(?, access_users) > 0
+                          OR EXISTS (SELECT 1 FROM user_group_members ugm
+                                     WHERE ugm.user_id = ? AND FIND_IN_SET(ugm.group_id, access_groups) > 0))""",
+                  (lager_id, user_id, user_id, user_id))
     row = c.fetchone()
     conn.close()
     return row is not None
@@ -533,10 +582,12 @@ def get_user_events(user_id, limit=None, admin=False):
                        COALESCE((SELECT GROUP_CONCAT(l2.name ORDER BY l2.name SEPARATOR ', ')
                                   FROM event_lagers el2 JOIN lager l2 ON l2.id = el2.lager_id
                                  WHERE el2.event_id = e.id), l.name), ep.role,
-                       (SELECT COALESCE(SUM(ed.quantity), 0) FROM event_devices ed WHERE ed.event_id = e.id)
+                       (SELECT COALESCE(SUM(ed.quantity), 0) FROM event_devices ed WHERE ed.event_id = e.id),
+                       COALESCE(cu.name, e.created_by)
                FROM events e
                LEFT JOIN event_permissions ep ON ep.event_id = e.id AND ep.user_id = ?
                LEFT JOIN lager l ON l.id = e.lager_id
+               LEFT JOIN users cu ON cu.id = e.created_by
                WHERE ? = 1 OR ep.user_id IS NOT NULL
                ORDER BY (e.start_at IS NULL), e.start_at, e.id DESC"""
     params = [user_id, 1 if admin else 0]
@@ -555,6 +606,7 @@ def get_user_events(user_id, limit=None, admin=False):
             'created_at': str(row[8]) if row[8] else None,
             'lager_name': row[9] or row[4], 'role': row[10] or ('host' if admin else None),
             'device_quantity': row[11] or 0,
+            'created_by_name': row[12] or row[7],
         })
     return events
 
@@ -702,7 +754,7 @@ def _build_system_backup():
 
 def _validate_system_backup(payload):
     if not isinstance(payload, dict) or payload.get('format') != SYSTEM_BACKUP_FORMAT:
-        raise ValueError('Die Datei ist kein vollständiger DMS-Systemexport.')
+        raise ValueError('Die Datei ist kein vollständiger TMS-Systemexport.')
     if payload.get('format_version') != SYSTEM_BACKUP_VERSION:
         raise ValueError('Diese Version des Systemexports wird nicht unterstützt.')
     if not isinstance(payload.get('users_database'), dict) or not isinstance(payload.get('warehouses'), dict):
@@ -1059,8 +1111,13 @@ def login():
                 session['role'] = user[2] or 'user'
                 session.permanent = True
                 csrf_token()
+                log_action('Anmeldung', 'Erfolgreiche Anmeldung')
                 return redirect(url_for('dashboard'))
-        return redirect(url_for('login'))
+        log_action('Anmeldung fehlgeschlagen', f'Benutzer-ID: {user_id or "(leer)"}',
+                   user_id=user_id or None, user_name=user[0] if user else '')
+        return render_template('login.html', title="Login",
+                               login_error="Benutzer-ID oder Passwort ist falsch.",
+                               login_user_id=user_id)
     if 'user_id' in session:
         return redirect(url_for('dashboard'))
     return render_template('login.html', title="Login")
@@ -1076,8 +1133,11 @@ def dashboard():
         return redirect(url_for('login'))
     conn = get_users_conn()
     c = conn.cursor()
-    c.execute("SELECT id, name FROM lager WHERE created_by = ? OR FIND_IN_SET(?, access_users) > 0 ORDER BY name",
-              (session['user_id'], session['user_id']))
+    c.execute("""SELECT id, name, system_type FROM lager
+                   WHERE created_by = ? OR FIND_IN_SET(?, access_users) > 0
+                      OR EXISTS (SELECT 1 FROM user_group_members ugm
+                                 WHERE ugm.user_id = ? AND FIND_IN_SET(ugm.group_id, access_groups) > 0)
+                   ORDER BY name""", (session['user_id'], session['user_id'], session['user_id']))
     lagers = c.fetchall()
     event_requests = []
     if is_admin():
@@ -1107,6 +1167,7 @@ def create_lager():
         access_users = request.form.getlist('access_users')
         if session['user_id'] not in access_users:
             access_users.append(session['user_id'])
+        access_groups = list(dict.fromkeys(request.form.getlist('access_groups')))
         system_type = request.form.get('system_type', 'personal')
         if system_type not in SYSTEM_TYPES:
             system_type = 'personal'
@@ -1118,10 +1179,11 @@ def create_lager():
             if not c.fetchone():
                 break
             lager_id = generate_random_id(8)
-        c.execute("INSERT INTO lager (id, name, created_by, access_users, system_type) VALUES (?, ?, ?, ?, ?)",
-                  (lager_id, name, session['user_id'], ','.join(access_users), system_type))
+        c.execute("INSERT INTO lager (id, name, created_by, access_users, access_groups, system_type) VALUES (?, ?, ?, ?, ?, ?)",
+                  (lager_id, name, session['user_id'], ','.join(access_users), ','.join(access_groups), system_type))
         conn.commit()
         conn.close()
+        log_action('Lager angelegt', f'Lager „{name}" ({lager_id})')
         create_warehouse_db(lager_id)
         return redirect(url_for('warehouse', lager_id=lager_id))
     conn = get_users_conn()
@@ -1129,8 +1191,10 @@ def create_lager():
     c.execute("SELECT id, name FROM users ORDER BY CASE WHEN id = ? THEN 0 ELSE 1 END, name",
               (session['user_id'],))
     users = c.fetchall()
+    c.execute("SELECT id, name FROM user_groups ORDER BY name")
+    groups = c.fetchall()
     conn.close()
-    return render_template('create_lager.html', title="Neues Lager", users=users)
+    return render_template('create_lager.html', title="Neues Lager", users=users, groups=groups)
 
 
 @app.route('/lager/<lager_id>')
@@ -1143,8 +1207,11 @@ def warehouse(lager_id):
     if is_admin():
         c.execute("SELECT id FROM lager WHERE id = ?", (lager_id,))
     else:
-        c.execute("SELECT id FROM lager WHERE id = ? AND (created_by = ? OR FIND_IN_SET(?, access_users) > 0)",
-                  (lager_id, session['user_id'], session['user_id']))
+        c.execute("""SELECT id FROM lager
+                       WHERE id = ? AND (created_by = ? OR FIND_IN_SET(?, access_users) > 0
+                          OR EXISTS (SELECT 1 FROM user_group_members ugm
+                                     WHERE ugm.user_id = ? AND FIND_IN_SET(ugm.group_id, access_groups) > 0))""",
+                  (lager_id, session['user_id'], session['user_id'], session['user_id']))
     has_access = c.fetchone()
     conn.close()
 
@@ -1234,6 +1301,14 @@ def create_case():
     conn.close()
     flash(f'Case „{name}" wurde angelegt.')
     return redirect(url_for('cases'))
+
+
+@app.route('/cases/new')
+def cases_new():
+    if 'current_lager' not in session:
+        return redirect(url_for('dashboard'))
+    return render_template('cases_new.html', title="Case anlegen",
+                           case_types=CASE_TYPE_VALUES)
 
 
 @app.route('/cases/<int:case_id>')
@@ -1747,8 +1822,9 @@ def event_edit(event_id):
 
     conn = get_users_conn()
     c = conn.cursor()
-    c.execute("""SELECT id, name, organizer, description, lager_id, start_at, end_at, created_by, created_at
-                 FROM events WHERE id = ?""", (event_id,))
+    c.execute("""SELECT e.id, e.name, e.organizer, e.description, e.lager_id, e.start_at, e.end_at,
+                        e.created_by, e.created_at, COALESCE(u.name, e.created_by) AS created_by_name
+                 FROM events e LEFT JOIN users u ON u.id = e.created_by WHERE e.id = ?""", (event_id,))
     row = c.fetchone()
     if not row:
         conn.close()
@@ -1759,6 +1835,7 @@ def event_edit(event_id):
         'lager_id': row[4], 'start_at': str(row[5]) if row[5] else None,
         'end_at': str(row[6]) if row[6] else None,
         'created_by': row[7], 'created_at': str(row[8]) if row[8] else None,
+        'created_by_name': row[9] or row[7],
     }
     c.execute("SELECT lager_id FROM event_lagers WHERE event_id = ?", (event_id,))
     selected_lager_ids = [r[0] for r in c.fetchall()] or [event['lager_id']]
@@ -1966,6 +2043,9 @@ def save_event(event_id, lagers, request_id=None):
     conn.commit()
     conn.close()
 
+    log_action('Event angelegt' if is_new_event else 'Event bearbeitet',
+               f'Event „{name}" (ID {event_id})')
+
     new_assignments = {}
     for selected_lager_id, device_id, _, _ in selected_devices:
         new_assignments.setdefault(selected_lager_id, {'devices': set(), 'cases': set()})['devices'].add(device_id)
@@ -1993,8 +2073,9 @@ def event_detail(event_id):
 
     conn = get_users_conn()
     c = conn.cursor()
-    c.execute("""SELECT id, name, organizer, description, lager_id, start_at, end_at, created_by, created_at
-                 FROM events WHERE id = ?""", (event_id,))
+    c.execute("""SELECT e.id, e.name, e.organizer, e.description, e.lager_id, e.start_at, e.end_at,
+                        e.created_by, e.created_at, COALESCE(u.name, e.created_by) AS created_by_name
+                 FROM events e LEFT JOIN users u ON u.id = e.created_by WHERE e.id = ?""", (event_id,))
     row = c.fetchone()
     if not row:
         conn.close()
@@ -2005,6 +2086,7 @@ def event_detail(event_id):
         'lager_id': row[4], 'start_at': str(row[5]) if row[5] else None,
         'end_at': str(row[6]) if row[6] else None,
         'created_by': row[7], 'created_at': str(row[8]) if row[8] else None,
+        'created_by_name': row[9] or row[7],
     }
     c.execute("SELECT name, email FROM event_contacts WHERE event_id = ? ORDER BY id", (event_id,))
     contacts = [{'name': r[0], 'email': r[1]} for r in c.fetchall()]
@@ -2022,10 +2104,14 @@ def event_detail(event_id):
     permissions.sort(key=lambda p: (-EVENT_ROLE_RANK.get(p['role'], 0), (p['name'] or '').lower()))
     c.execute("SELECT id, name FROM users ORDER BY name")
     users = c.fetchall()
-    c.execute("""SELECT id, filename, mimetype, uploaded_by, created_at
-                 FROM event_attachments WHERE event_id = ? ORDER BY created_at DESC, id DESC""", (event_id,))
+    c.execute("""SELECT a.id, a.filename, a.mimetype, a.uploaded_by, a.created_at,
+                        COALESCE(u.name, a.uploaded_by) AS uploaded_by_name
+                 FROM event_attachments a
+                 LEFT JOIN users u ON u.id = a.uploaded_by
+                 WHERE a.event_id = ? ORDER BY a.created_at DESC, a.id DESC""", (event_id,))
     attachments = [{'id': r[0], 'filename': r[1], 'mimetype': r[2] or '',
-                    'uploaded_by': r[3], 'created_at': str(r[4]) if r[4] else ''}
+                    'uploaded_by': r[3], 'created_at': str(r[4]) if r[4] else '',
+                    'uploaded_by_name': r[5] or r[3]}
                    for r in c.fetchall()]
     conn.close()
 
@@ -2330,7 +2416,7 @@ def event_contract_pdf(event_id):
         return str(value or '').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 
     borrower = settings['borrower_name'] or event[1] or (contacts[0][0] if contacts else event[6]) or '—'
-    lender = ', '.join(name for name in lager_names if name) or 'DMS Lagersystem'
+    lender = ', '.join(name for name in lager_names if name) or 'TMS Lagersystem'
     event_period = f"{event[4] or 'nicht festgelegt'} bis {event[5] or 'offen'}"
     contact_text = ', '.join(name for name, _ in contacts) or '—'
     conditions = (f"<b>Vertragstyp:</b> {esc(settings['contract_type'])} &nbsp; "
@@ -2596,6 +2682,8 @@ def event_delete(event_id):
     c.execute("DELETE FROM events WHERE id = ?", (event_id,))
     conn.commit()
     conn.close()
+
+    log_action('Event gelöscht', f'Event-ID {event_id}')
 
     assignments = {}
     for lager_id, device_id in device_rows:
@@ -4264,11 +4352,22 @@ def manage_lager():
 
     conn = get_users_conn()
     c = conn.cursor()
-    c.execute("SELECT id, name, created_by, access_users, system_type FROM lager ORDER BY name")
+    c.execute("SELECT id, name, created_by, access_users, access_groups, system_type FROM lager ORDER BY name")
     lagers = c.fetchall()
+    c.execute("SELECT id, name FROM users")
+    user_names = {str(row[0]): row[1] for row in c.fetchall()}
+    c.execute("SELECT id, name FROM user_groups")
+    group_names = {str(row[0]): row[1] for row in c.fetchall()}
     conn.close()
 
-    return render_template('manage_lager.html', title="Lager verwalten", lagers=lagers)
+    rows = []
+    for lager in lagers:
+        user_ids = [uid for uid in (lager[3] or '').split(',') if uid]
+        group_ids = [gid for gid in (lager[4] or '').split(',') if gid]
+        labels = [user_names.get(uid, uid) for uid in user_ids]
+        labels += [group_names.get(gid, f'Gruppe {gid}') for gid in group_ids]
+        rows.append((lager[0], lager[1], lager[2], ', '.join(labels) or '—', lager[5]))
+    return render_template('manage_lager.html', title="Lager verwalten", lagers=rows)
 
 @app.route('/edit_lager/<lager_id>', methods=['GET', 'POST'])
 def edit_lager(lager_id):
@@ -4285,13 +4384,15 @@ def edit_lager(lager_id):
         access_users = request.form.getlist('access_users')
         if session['user_id'] not in access_users:
             access_users.append(session['user_id'])
+        access_groups = list(dict.fromkeys(request.form.getlist('access_groups')))
         system_type = request.form.get('system_type', 'personal')
         if system_type not in SYSTEM_TYPES:
             system_type = 'personal'
-        c.execute("UPDATE lager SET name = ?, access_users = ?, system_type = ? WHERE id = ?",
-                  (name, ','.join(access_users), system_type, lager_id))
+        c.execute("UPDATE lager SET name = ?, access_users = ?, access_groups = ?, system_type = ? WHERE id = ?",
+                  (name, ','.join(access_users), ','.join(access_groups), system_type, lager_id))
         conn.commit()
         conn.close()
+        log_action('Lager bearbeitet', f'Lager „{name}" ({lager_id})')
         return redirect(url_for('manage_lager'))
     
     c.execute("SELECT * FROM lager WHERE id = ?", (lager_id,))
@@ -4303,9 +4404,12 @@ def edit_lager(lager_id):
     c.execute("SELECT id, name FROM users ORDER BY CASE WHEN id = ? THEN 0 ELSE 1 END, name",
               (session['user_id'],))
     users = c.fetchall()
+    c.execute("SELECT id, name FROM user_groups ORDER BY name")
+    groups = c.fetchall()
     conn.close()
     
-    return render_template('edit_lager.html', title="Lager bearbeiten", lager=lager, users=users)
+    return render_template('edit_lager.html', title="Lager bearbeiten", lager=lager,
+                           users=users, groups=groups)
 
 @app.route('/delete_lager/<lager_id>')
 def delete_lager(lager_id):
@@ -4324,6 +4428,7 @@ def delete_lager(lager_id):
     conn.close()
 
     if existing:
+        log_action('Lager gelöscht', f'Lager-ID {lager_id}')
         drop_lager_db(lager_id)
 
     return redirect(url_for('manage_lager'))
@@ -5009,10 +5114,42 @@ def verwaltung():
     group_count = c.fetchone()[0]
     c.execute("SELECT COUNT(*) FROM event_requests WHERE status = 'new'")
     request_count = c.fetchone()[0]
+    c.execute("SELECT COUNT(*) FROM audit_log")
+    audit_count = c.fetchone()[0]
     conn.close()
-    return render_template('verwaltung.html', title="Verwaltung",
+
+    return render_template('verwaltung.html', title="Lagersystem Administration",
                            user_count=user_count, group_count=group_count,
-                           request_count=request_count)
+                           request_count=request_count, audit_count=audit_count)
+
+
+@app.route('/verwaltung/protokoll')
+def verwaltung_protokoll():
+    if 'user_id' not in session or not is_admin():
+        return redirect(url_for('login'))
+
+    page = max(request.args.get('page', type=int) or 1, 1)
+    per_page = 50
+    conn = get_users_conn()
+    c = conn.cursor()
+    c.execute("SELECT COUNT(*) FROM audit_log")
+    total = c.fetchone()[0]
+    c.execute("""SELECT id, user_id, user_name, action, details, ip_address, created_at
+                 FROM audit_log ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s""",
+              (per_page, (page - 1) * per_page))
+    rows = c.fetchall()
+    c.execute("""SELECT action, COUNT(*) FROM audit_log
+                 GROUP BY action ORDER BY COUNT(*) DESC, action ASC LIMIT 8""")
+    action_counts = c.fetchall()
+    conn.close()
+
+    entries = [{'id': r[0], 'user_id': r[1], 'user_name': r[2] or r[1] or '—',
+                'action': r[3], 'details': r[4] or '', 'ip_address': r[5] or '—',
+                'created_at': str(r[6]) if r[6] else ''} for r in rows]
+    total_pages = max((total + per_page - 1) // per_page, 1)
+    return render_template('verwaltung_protokoll.html', title="Protokoll",
+                           entries=entries, page=page, total_pages=total_pages,
+                           total=total, action_counts=action_counts)
 
 
 @app.route('/verwaltung/system')
@@ -5030,12 +5167,58 @@ def verwaltung_benutzer():
                            users=get_admin_users())
 
 
+@app.route('/verwaltung/benutzer/new')
+def verwaltung_benutzer_new():
+    if 'user_id' not in session or not is_admin():
+        return redirect(url_for('login'))
+    return render_template('verwaltung_benutzer_new.html', title="Benutzer anlegen")
+
+
+@app.route('/verwaltung/benutzer/<user_id>')
+def verwaltung_benutzer_detail(user_id):
+    if 'user_id' not in session or not is_admin():
+        return redirect(url_for('login'))
+    conn = get_users_conn()
+    c = conn.cursor()
+    c.execute("""SELECT u.id, u.name, u.role, COALESCE(c.name, u.created_by)
+                 FROM users u
+                 LEFT JOIN users c ON c.id = u.created_by
+                 WHERE u.id = ?""", (user_id,))
+    row = c.fetchone()
+    conn.close()
+    if not row:
+        flash('Benutzer wurde nicht gefunden.', 'error')
+        return redirect(url_for('verwaltung_benutzer'))
+    user = {'id': row[0], 'name': row[1], 'role': row[2], 'created_by_name': row[3]}
+    return render_template('verwaltung_benutzer_detail.html', title=user['name'], user=user)
+
+
 @app.route('/verwaltung/gruppen')
 def verwaltung_gruppen():
     if 'user_id' not in session or not is_admin():
         return redirect(url_for('login'))
     return render_template('verwaltung_gruppen.html', title="Benutzergruppen",
                            users=get_admin_users(), groups=get_user_groups())
+
+
+@app.route('/verwaltung/gruppen/new')
+def verwaltung_gruppen_new():
+    if 'user_id' not in session or not is_admin():
+        return redirect(url_for('login'))
+    return render_template('verwaltung_gruppen_new.html', title="Gruppe anlegen",
+                           users=get_admin_users())
+
+
+@app.route('/verwaltung/gruppen/<int:group_id>')
+def verwaltung_gruppen_detail(group_id):
+    if 'user_id' not in session or not is_admin():
+        return redirect(url_for('login'))
+    group = next((g for g in get_user_groups() if g['id'] == group_id), None)
+    if not group:
+        flash('Gruppe wurde nicht gefunden.', 'error')
+        return redirect(url_for('verwaltung_gruppen'))
+    return render_template('verwaltung_gruppen_detail.html', title=group['name'],
+                           group=group, users=get_admin_users())
 
 
 @app.route('/verwaltung/event-anfragen', methods=['GET', 'POST'])
@@ -5046,6 +5229,7 @@ def verwaltung_event_requests():
     if request.method == 'POST':
         enabled = request.form.get('enabled') == '1'
         set_setting('event_requests_enabled', '1' if enabled else '0')
+        log_action('Event-Anfragen geändert', 'aktiviert' if enabled else 'deaktiviert')
         flash('Event-Anfragen wurden aktiviert.' if enabled else 'Event-Anfragen wurden deaktiviert.')
         return redirect(url_for('verwaltung_event_requests'))
 
@@ -5068,7 +5252,8 @@ def admin_system_export():
         app.logger.exception('Systemexport fehlgeschlagen')
         flash(f'Der Systemexport ist fehlgeschlagen: {exc}', 'error')
         return redirect(url_for('verwaltung_system'))
-    filename = f"dms-systemexport-{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip"
+    log_action('Systemexport erstellt', 'Vollständiger Systemexport heruntergeladen')
+    filename = f"tms-systemexport-{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip"
     return send_file(archive, mimetype='application/zip', as_attachment=True, download_name=filename)
 
 
@@ -5082,7 +5267,7 @@ def admin_system_import():
 
     upload = request.files.get('backup_file')
     if not upload or not upload.filename:
-        flash('Bitte eine DMS-Systemexport-ZIP-Datei auswählen.', 'error')
+        flash('Bitte eine TMS-Systemexport-ZIP-Datei auswählen.', 'error')
         return redirect(url_for('verwaltung_system'))
     archive_bytes = upload.stream.read(SYSTEM_BACKUP_MAX_BYTES + 1)
     if len(archive_bytes) > SYSTEM_BACKUP_MAX_BYTES:
@@ -5130,6 +5315,7 @@ def admin_system_import():
         for lager_id in existing_lager_ids - imported_lager_ids:
             drop_lager_db(lager_id)
 
+        log_action('Systemimport durchgeführt', f'Sicherung vor Import: {backup_path}')
         flash(f'Import abgeschlossen. Vorherige Datenbanksicherung: {backup_path}', 'success')
     except Exception as exc:
         app.logger.exception('Systemimport fehlgeschlagen')
@@ -5156,6 +5342,7 @@ def create_user():
             c.execute("INSERT INTO users (id, name, password, role, created_by) VALUES (?, ?, ?, ?, ?)",
                       (user_id, name, generate_password_hash(password), role, session.get('user_id')))
             conn.commit()
+            log_action('Benutzer angelegt', f'{name} ({user_id}), Rolle {role}')
             flash(f'Benutzer {user_id} wurde angelegt.')
         except Exception:
             conn.rollback()
@@ -5176,15 +5363,16 @@ def update_user_name(user_id):
     name = (request.form.get('name') or '').strip()
     if not name:
         flash('Vor- und Nachname sind erforderlich.')
-        return redirect(url_for('verwaltung_benutzer'))
+        return redirect(url_for('verwaltung_benutzer_detail', user_id=user_id))
 
     conn = get_users_conn()
     c = conn.cursor()
     c.execute("UPDATE users SET name = ? WHERE id = ?", (name, user_id))
     conn.commit()
     conn.close()
+    log_action('Benutzername geändert', f'{user_id} → {name}')
     flash(f'Name von {user_id} wurde aktualisiert.')
-    return redirect(url_for('verwaltung_benutzer'))
+    return redirect(url_for('verwaltung_benutzer_detail', user_id=user_id))
 
 
 @app.route('/verwaltung/benutzer/<user_id>/passwort', methods=['POST'])
@@ -5200,8 +5388,9 @@ def reset_user_password(user_id):
                   (generate_password_hash(password), user_id))
         conn.commit()
         conn.close()
+        log_action('Passwort zurückgesetzt', f'Benutzer {user_id}')
         flash(f'Passwort für {user_id} wurde aktualisiert.')
-    return redirect(url_for('verwaltung_benutzer'))
+    return redirect(url_for('verwaltung_benutzer_detail', user_id=user_id))
 
 
 @app.route('/verwaltung/benutzer/<user_id>/rolle', methods=['POST'])
@@ -5218,8 +5407,9 @@ def set_user_role(user_id):
         c.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
         conn.commit()
         conn.close()
+        log_action('Rolle geändert', f'{user_id} → {role}')
         flash(f'Rolle von {user_id} wurde geändert.')
-    return redirect(url_for('verwaltung_benutzer'))
+    return redirect(url_for('verwaltung_benutzer_detail', user_id=user_id))
 
 
 @app.route('/verwaltung/benutzer/<user_id>/loeschen', methods=['POST'])
@@ -5234,6 +5424,7 @@ def delete_user(user_id):
         c.execute("DELETE FROM users WHERE id = ?", (user_id,))
         conn.commit()
         conn.close()
+        log_action('Benutzer gelöscht', f'Benutzer {user_id}')
         flash(f'Benutzer {user_id} wurde gelöscht.')
     return redirect(url_for('verwaltung_benutzer'))
 
@@ -5259,6 +5450,7 @@ def create_user_group():
             c.execute("INSERT IGNORE INTO user_group_members (group_id, user_id) VALUES (?, ?)",
                       (group_id, member_id))
         conn.commit()
+        log_action('Gruppe angelegt', f'{name} ({len(member_ids)} Mitglieder)')
         flash(f'Gruppe „{name}" wurde angelegt.')
     except Exception:
         conn.rollback()
@@ -5277,7 +5469,7 @@ def edit_user_group(group_id):
     member_ids = list(dict.fromkeys(request.form.getlist('member_ids')))
     if not name:
         flash('Ein Gruppenname ist erforderlich.')
-        return redirect(url_for('verwaltung_gruppen'))
+        return redirect(url_for('verwaltung_gruppen_detail', group_id=group_id))
 
     conn = get_users_conn()
     c = conn.cursor()
@@ -5288,13 +5480,14 @@ def edit_user_group(group_id):
             c.execute("INSERT IGNORE INTO user_group_members (group_id, user_id) VALUES (?, ?)",
                       (group_id, member_id))
         conn.commit()
+        log_action('Gruppe bearbeitet', f'{name} ({len(member_ids)} Mitglieder)')
         flash(f'Gruppe „{name}" wurde aktualisiert.')
     except Exception:
         conn.rollback()
         flash(f'Gruppe „{name}" konnte nicht gespeichert werden.')
     finally:
         conn.close()
-    return redirect(url_for('verwaltung_gruppen'))
+    return redirect(url_for('verwaltung_gruppen_detail', group_id=group_id))
 
 
 @app.route('/verwaltung/gruppen/<int:group_id>/loeschen', methods=['POST'])
@@ -5308,6 +5501,7 @@ def delete_user_group(group_id):
     c.execute("DELETE FROM user_groups WHERE id = ?", (group_id,))
     conn.commit()
     conn.close()
+    log_action('Gruppe gelöscht', f'Gruppen-ID {group_id}')
     flash('Gruppe wurde gelöscht.')
     return redirect(url_for('verwaltung_gruppen'))
 
@@ -5356,6 +5550,7 @@ def change_password():
                   (generate_password_hash(new_password), session['user_id']))
         conn.commit()
         conn.close()
+        log_action('Eigenes Passwort geändert', '')
         flash('Dein Passwort wurde geändert.')
         return redirect(url_for('dashboard'))
 
@@ -5364,6 +5559,7 @@ def change_password():
 
 @app.route('/logoutdms')
 def logout():
+    log_action('Abmeldung', 'Benutzer hat sich abgemeldet')
     session.clear()
     return redirect(url_for('login'))
 
@@ -5401,7 +5597,8 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 @app.context_processor
 def inject_base_path():
     return dict(base_path=BASE_PATH, csrf_token=csrf_token,
-                self_update_enabled=os.environ.get('ENABLE_SELF_UPDATE') == '1')
+                self_update_enabled=os.environ.get('ENABLE_SELF_UPDATE') == '1',
+                current_year=datetime.now().year)
 
 
 if __name__ == '__main__':

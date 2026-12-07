@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 sm:px-0">
+<div class="w-full">
     <h1 class="text-2xl sm:text-3xl font-bold text-gray-100 mb-2">Verplanung{% if device %}: {{ device[1] }}{% endif %}</h1>
     {% if device %}<p class="text-sm text-gray-400 mb-6">ID {{ device[0] }} · Barcode {{ device[2] }}</p>{% else %}<div class="mb-6"></div>{% endif %}
     {% if matches %}

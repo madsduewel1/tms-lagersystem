@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="w-full">
+    <a href="{{ url_for('verwaltung_benutzer') }}" class="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white mb-4">
+        <i class="fas fa-arrow-left"></i>Benutzer
+    </a>
+
+    <div class="mb-6">
+        <h1 class="page-title"><i class="fas fa-user-plus text-sky-400"></i>Benutzer anlegen</h1>
+        <p class="page-subtitle">Neuen Zugang mit Benutzer-ID, Namen, Passwort und Rolle erstellen.</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('create_user') }}" class="card">
+        <div class="card-header">
+            <span>Benutzerdaten</span>
+        </div>
+        <div class="card-body">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">
+                <div>
+                    <label class="label" for="new_user_id">Benutzer-ID</label>
+                    <input type="text" id="new_user_id" name="user_id" placeholder="z. B. TMS-Muster"
+                           class="input" autocomplete="off" required>
+                </div>
+                <div>
+                    <label class="label" for="new_name">Vor- und Nachname</label>
+                    <input type="text" id="new_name" name="name" placeholder="Vor- und Nachname"
+                           class="input" autocomplete="off" required>
+                </div>
+                <div>
+                    <label class="label" for="new_password">Passwort</label>
+                    <input type="password" id="new_password" name="password" placeholder="Passwort"
+                           class="input" autocomplete="new-password" required>
+                </div>
+                <div>
+                    <label class="label" for="new_role">Rolle</label>
+                    <select id="new_role" name="role" class="select">
+                        <option value="user">Benutzer</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="card-body border-t border-gray-800 flex flex-wrap justify-end gap-2">
+            <a href="{{ url_for('verwaltung_benutzer') }}" class="btn btn-secondary">Abbrechen</a>
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-user-plus"></i>Benutzer anlegen
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

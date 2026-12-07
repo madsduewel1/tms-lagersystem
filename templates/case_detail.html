@@ -5,7 +5,7 @@
     <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
             <h1 class="text-2xl font-semibold">
-                <i class="fas fa-toolbox mr-2 text-pink-400"></i>{{ case[1] }}
+                <i class="fas fa-toolbox mr-2 text-violet-400"></i>{{ case[1] }}
             </h1>
             <p class="text-sm text-gray-500 mt-1">
                 Barcode: <span class="font-mono">{{ case[2] }}</span>
@@ -50,23 +50,23 @@
 
                 <label class="block text-xs text-gray-400 mb-2" for="edit_name">Name</label>
                 <input type="text" id="edit_name" name="name" value="{{ case[1] }}"
-                       class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-pink-500 focus:outline-none mb-3" required>
+                       class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-violet-500 focus:outline-none mb-3" required>
 
                 <label class="block text-xs text-gray-400 mb-2" for="edit_lagerplatz">Lagerplatz</label>
                 <input type="text" id="edit_lagerplatz" name="lagerplatz" value="{{ case[4] or '' }}"
-                       class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-pink-500 focus:outline-none mb-3">
+                       class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-violet-500 focus:outline-none mb-3">
 
                 <label class="block text-xs text-gray-400 mb-2" for="edit_lagerort">Lagerort / Raum</label>
                 <input type="text" id="edit_lagerort" name="lagerort" value="{{ case[5] or '' }}"
-                       class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-pink-500 focus:outline-none mb-3">
+                       class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-violet-500 focus:outline-none mb-3">
 
                 <label class="block text-xs text-gray-400 mb-2" for="edit_gewicht">Gewicht (kg)</label>
                 <input type="number" id="edit_gewicht" name="gewicht" min="0" step="0.01" value="{{ case[8] if case[8] is not none else '' }}"
-                       class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-pink-500 focus:outline-none mb-3">
+                       class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-violet-500 focus:outline-none mb-3">
 
                 <label class="block text-xs text-gray-400 mb-2" for="edit_case_type">Typ</label>
                 <select id="edit_case_type" name="case_type"
-                        class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-pink-500 focus:outline-none mb-3">
+                        class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-violet-500 focus:outline-none mb-3">
                     {% for type in case_types %}
                     <option value="{{ type }}" {% if case[7] == type %}selected{% endif %}>{{ type }}</option>
                     {% endfor %}
@@ -74,7 +74,7 @@
 
                 <label class="block text-xs text-gray-400 mb-2" for="edit_status">Status</label>
                 <select id="edit_status" name="status"
-                        class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-pink-500 focus:outline-none mb-3">
+                        class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-violet-500 focus:outline-none mb-3">
                     <option value="verfügbar" {% if case[6] == 'verfügbar' %}selected{% endif %}>Verfügbar</option>
                     <option value="defekt" {% if case[6] == 'defekt' %}selected{% endif %}>Defekt</option>
                     <option value="ausgeliehen" {% if case[6] == 'ausgeliehen' %}selected{% endif %}>Ausgeliehen</option>
@@ -83,9 +83,9 @@
 
                 <label class="block text-xs text-gray-400 mb-2" for="edit_beschreibung">Beschreibung</label>
                 <textarea id="edit_beschreibung" name="beschreibung" rows="3"
-                          class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-pink-500 focus:outline-none mb-4">{{ case[3] or '' }}</textarea>
+                          class="w-full p-2.5 bg-gray-800 rounded-lg border border-gray-700 focus:border-violet-500 focus:outline-none mb-4">{{ case[3] or '' }}</textarea>
 
-                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 p-2.5 rounded-lg text-sm font-medium transition">
+                <button type="submit" class="w-full bg-gray-600 hover:bg-gray-700 p-2.5 rounded-lg text-sm font-medium transition">
                     <i class="fas fa-save mr-2"></i>Speichern
                 </button>
             </form>
@@ -98,7 +98,7 @@
                     <div class="px-4 py-3 border-b border-gray-800 flex flex-wrap items-center justify-between gap-3">
                         <div class="text-sm font-medium">Geräte im Case</div>
                         <input type="text" id="device-filter" placeholder="Geräte filtern…"
-                               class="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-pink-500 focus:outline-none">
+                               class="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-violet-500 focus:outline-none">
                     </div>
 
                     {% if devices %}
@@ -110,7 +110,7 @@
                         <label class="device-row flex items-center gap-3 px-4 py-3 {% if is_other_case %}opacity-60{% else %}hover:bg-gray-800/50{% endif %}"
                                data-name="{{ (device[1] ~ ' ' ~ device[2] ~ ' ' ~ (device[3] or ''))|lower }}">
                             <input type="checkbox" name="device_ids" value="{{ device[0] }}"
-                                   class="w-4 h-4 accent-pink-500"
+                                   class="w-4 h-4 accent-violet-500"
                                    {% if is_this_case %}checked{% endif %}
                                    {% if is_other_case %}disabled{% endif %}>
                             <div class="min-w-0 flex-1">
@@ -144,7 +144,7 @@
                         <p class="text-xs text-gray-500">
                             Geräte, die bereits in einem anderen Case sind, müssen zuerst dort entfernt werden.
                         </p>
-                        <button type="submit" class="px-4 py-2 bg-pink-600 hover:bg-pink-700 rounded-lg text-sm font-medium transition whitespace-nowrap">
+                        <button type="submit" class="px-4 py-2 bg-violet-600 hover:bg-violet-700 rounded-lg text-sm font-medium transition whitespace-nowrap">
                             <i class="fas fa-check mr-2"></i>Zuweisung speichern
                         </button>
                     </div>

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="w-full">
+    <a href="{{ url_for('verwaltung_gruppen') }}" class="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white mb-4">
+        <i class="fas fa-arrow-left"></i>Gruppen
+    </a>
+
+    <div class="mb-6">
+        <h1 class="page-title"><i class="fas fa-user-group text-violet-400"></i>Gruppe anlegen</h1>
+        <p class="page-subtitle">Neue Benutzergruppe erstellen und Mitglieder direkt zuweisen.</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('create_user_group') }}" class="card">
+        <div class="card-header">
+            <span>Gruppendaten</span>
+        </div>
+        <div class="card-body">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-1">
+                    <label class="label" for="group_name">Gruppenname</label>
+                    <input type="text" id="group_name" name="name" placeholder="z. B. AG Technik"
+                           class="input" required>
+                </div>
+                <div class="lg:col-span-2">
+                    <label class="label">Mitglieder</label>
+                    <div class="multi-select" data-multi-select data-placeholder="Mitglieder auswählen…">
+                        <button type="button" class="multi-select-trigger input text-left flex items-center justify-between gap-2" data-multi-trigger>
+                            <span data-multi-label class="truncate text-gray-400">Mitglieder auswählen…</span>
+                            <i class="fas fa-chevron-down text-xs text-gray-500 flex-shrink-0"></i>
+                        </button>
+                        <div class="multi-select-panel hidden" data-multi-panel>
+                            <input type="text" class="input mb-2" placeholder="Suchen…" data-multi-search>
+                            <div class="multi-select-options">
+                                {% for user in users %}
+                                <label class="multi-select-option" data-multi-option data-label="{{ user[1]|e }}">
+                                    <input type="checkbox" name="member_ids" value="{{ user[0] }}" class="accent-violet-500" data-multi-input>
+                                    <span class="truncate">{{ user[1] }} <span class="text-gray-500">({{ user[0] }})</span></span>
+                                </label>
+                                {% else %}
+                                <p class="text-sm text-gray-500 py-2 px-1">Keine Benutzer vorhanden.</p>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="card-body border-t border-gray-800 flex justify-end">
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-plus"></i>Gruppe anlegen
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

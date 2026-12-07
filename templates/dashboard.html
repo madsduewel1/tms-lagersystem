@@ -14,23 +14,56 @@
         </h1>
     </div>
 
-    {% if session.role == 'admin' %}
-    <!-- Quick Actions -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-10">
-        <a href="{{ base_path }}/manage_lager" class="action-card">
-            <span class="inline-flex w-11 h-11 items-center justify-center rounded-lg bg-blue-500/10"><i class="fas fa-cog text-xl text-blue-400"></i></span>
-            <h2 class="text-sm font-medium mt-3 text-gray-200">Lager verwalten</h2>
-            <p class="text-xs text-gray-500 mt-1">Lager bearbeiten und für Mitglieder freigeben</p>
-        </a>
-
-        <a href="{{ base_path }}/verwaltung" class="action-card">
-            <span class="inline-flex w-11 h-11 items-center justify-center rounded-lg bg-purple-500/10"><i class="fas fa-users text-xl text-purple-400"></i></span>
-            <h2 class="text-sm font-medium mt-3 text-gray-200">Verwaltung</h2>
-            <p class="text-xs text-gray-500 mt-1">Benutzer anlegen, Passwörter und Rollen verwalten</p>
-        </a>
-
+    <!-- Module -->
+    <div class="mb-10">
+        <div class="flex items-center justify-between mb-3">
+            <h3 class="section-label">Module</h3>
+        </div>
+        <div class="module-grid">
+            <a href="{{ base_path }}/events" class="module-card">
+                <span class="module-icon module-icon--sky"><i class="fas fa-calendar-alt"></i></span>
+                <span class="module-text">
+                    <span class="module-title">Events</span>
+                    <span class="module-sub">Planen &amp; verwalten</span>
+                </span>
+                <i class="fas fa-arrow-right module-arrow"></i>
+            </a>
+            <a href="{{ base_path }}/calendar" class="module-card">
+                <span class="module-icon module-icon--violet"><i class="fas fa-calendar-days"></i></span>
+                <span class="module-text">
+                    <span class="module-title">Kalender</span>
+                    <span class="module-sub">Termine im Blick</span>
+                </span>
+                <i class="fas fa-arrow-right module-arrow"></i>
+            </a>
+            <a href="{{ base_path }}/planning" class="module-card">
+                <span class="module-icon module-icon--amber"><i class="fas fa-diagram-project"></i></span>
+                <span class="module-text">
+                    <span class="module-title">Planung</span>
+                    <span class="module-sub">Abläufe koordinieren</span>
+                </span>
+                <i class="fas fa-arrow-right module-arrow"></i>
+            </a>
+            <a href="{{ base_path }}/statistics" class="module-card">
+                <span class="module-icon module-icon--emerald"><i class="fas fa-chart-column"></i></span>
+                <span class="module-text">
+                    <span class="module-title">Statistik</span>
+                    <span class="module-sub">Zahlen &amp; Auswertung</span>
+                </span>
+                <i class="fas fa-arrow-right module-arrow"></i>
+            </a>
+            {% if session.role == 'admin' %}
+            <a href="{{ base_path }}/verwaltung" class="module-card">
+                <span class="module-icon module-icon--slate"><i class="fas fa-sliders"></i></span>
+                <span class="module-text">
+                    <span class="module-title">Lagersystem Administration</span>
+                    <span class="module-sub">Benutzer, Lager, System</span>
+                </span>
+                <i class="fas fa-arrow-right module-arrow"></i>
+            </a>
+            {% endif %}
+        </div>
     </div>
-    {% endif %}
 
     <!-- Events Section -->
     <div class="w-full mb-10">
@@ -40,24 +73,25 @@
                 <a href="{{ base_path }}/events" class="inline-flex items-center px-3 py-1.5 bg-gray-900 border border-gray-800 hover:border-gray-700 rounded-lg text-xs text-gray-300 transition">
                     <i class="fas fa-list mr-2"></i>Übersicht
                 </a>
-                <a href="{{ base_path }}/events/create" class="inline-flex items-center px-3 py-1.5 bg-pink-600 hover:bg-pink-700 rounded-lg text-xs font-medium text-white transition">
+                <a href="{{ base_path }}/events/create" class="inline-flex items-center px-3 py-1.5 bg-violet-600 hover:bg-violet-700 rounded-lg text-xs font-medium text-white transition">
                     <i class="fas fa-plus mr-2"></i>Neues Event
                 </a>
             </div>
         </div>
 
         {% if events %}
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {% for event in events %}
             <a href="{{ base_path }}/events/{{ event.id }}" class="lager-card">
-                <div class="lager-icon" style="background: rgba(236, 72, 153, 0.1);">
-                    <i class="fas fa-calendar-alt text-lg text-pink-400"></i>
+                <div class="lager-icon">
+                    <i class="fas fa-calendar-alt text-lg text-gray-300"></i>
                 </div>
-                <div class="min-w-0">
-                    <h4 class="font-medium text-base truncate text-gray-100">{{ event.name }}</h4>
+                <div class="min-w-0 flex-1">
+                    <h4 class="font-medium text-lg truncate text-gray-100">{{ event.name }}</h4>
                     <p class="text-xs text-gray-500 mt-1 truncate">{{ event.start_at or 'Noch kein Termin' }}</p>
                     <p class="text-xs text-gray-600 mt-0.5 truncate">{{ event.lager_name }} · {{ event.device_quantity }} Gerät{% if event.device_quantity != 1 %}e{% endif %}</p>
                 </div>
+                <i class="fas fa-arrow-right module-arrow"></i>
             </a>
             {% endfor %}
         </div>
@@ -77,7 +111,7 @@
     <div class="w-full mb-10">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 class="text-sm font-medium text-gray-400 uppercase tracking-widest">Event-Anfragen</h3>
-            <span class="px-2 py-1 rounded-full bg-pink-600/20 text-pink-300 text-xs">{{ event_requests|length }} offen</span>
+            <span class="px-2 py-1 rounded-full bg-violet-600/20 text-violet-300 text-xs">{{ event_requests|length }} offen</span>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {% for item in event_requests %}
@@ -89,7 +123,7 @@
                             Eingegangen: {{ item[10] }}{% if item[2] %} · {{ item[2] }}{% endif %}
                         </p>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wide bg-pink-600/20 border border-pink-500/30 text-pink-300">Neu</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wide bg-violet-600/20 border border-violet-500/30 text-violet-300">Neu</span>
                 </div>
 
                 <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-400">
@@ -104,7 +138,7 @@
 
                 <div class="flex flex-wrap gap-2 mt-4">
                     <a href="{{ url_for('event_create', request_id=item[0]) }}"
-                       class="px-3 py-2 bg-pink-600 hover:bg-pink-700 rounded-lg text-xs font-medium">
+                       class="px-3 py-2 bg-violet-600 hover:bg-violet-700 rounded-lg text-xs font-medium">
                         <i class="fas fa-calendar-plus mr-1"></i>In Event umwandeln
                     </a>
                     <form method="POST" action="{{ url_for('event_request_done', request_id=item[0]) }}">
@@ -124,16 +158,17 @@
         <h3 class="text-sm font-medium text-gray-400 uppercase tracking-widest mb-4">Meine Lager</h3>
 
         {% if lagers %}
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 gap-4">
             {% for lager in lagers %}
             <a href="{{ base_path }}/lager/{{ lager[0] }}" class="lager-card">
                 <div class="lager-icon">
                     <i class="fas fa-warehouse text-lg text-amber-400"></i>
                 </div>
-                <div class="min-w-0">
-                    <h4 class="font-medium text-base truncate text-gray-100">{{ lager[1] }}</h4>
-                    <p class="text-xs text-gray-500 mt-1">ID: {{ lager[0] }}</p>
+                <div class="min-w-0 flex-1">
+                    <h4 class="font-medium text-lg truncate text-gray-100">{{ lager[1] }}</h4>
+                    <p class="text-xs text-gray-500 mt-1">ID: {{ lager[0] }} · {{ 'Institutionell' if lager[2] == 'institutional' else 'Persönlich' }}</p>
                 </div>
+                <i class="fas fa-arrow-right module-arrow"></i>
             </a>
             {% endfor %}
         </div>
@@ -162,76 +197,42 @@
 </div>
 
 <style>
-    .action-card {
-        background: #161616;
-        border: 1px solid #2a2a2a;
+    .lager-card {
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
         border-radius: 12px;
         padding: 1.25rem;
         transition: border-color 0.15s ease;
     }
-    .action-card:hover {
-        border-color: #444444;
-    }
-    .lager-card {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        background: #161616;
-        border: 1px solid #2a2a2a;
-        border-radius: 12px;
-        padding: 1rem;
-        transition: border-color 0.15s ease;
-    }
     .lager-card:hover {
-        border-color: #444444;
+        border-color: var(--border-strong);
     }
     .lager-icon {
-        width: 44px;
-        height: 44px;
-        background: rgba(245, 158, 11, 0.1);
+        width: 3rem;
+        height: 3rem;
+        background: var(--surface-3);
         border-radius: 10px;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
     }
-    .empty-state {
-        text-align: center;
-        padding: 3rem 2rem;
-        background: #161616;
-        border: 1px dashed #2a2a2a;
-        border-radius: 12px;
-    }
-    .empty-cta {
-        display: inline-flex;
-        align-items: center;
-        margin-top: 1.25rem;
-        padding: 0.6rem 1.25rem;
-        background: #222222;
-        border: 1px solid #3a3a3a;
-        border-radius: 8px;
-        color: #e5e5e5;
-        font-size: 0.875rem;
-    }
-    .empty-cta {
-        color: #fbbf24;
-    }
-    .empty-cta:hover {
-        border-color: #555555;
-    }
     .logout-btn {
         display: inline-flex;
         align-items: center;
         padding: 0.6rem 1.25rem;
-        background: #161616;
-        border: 1px solid #2a2a2a;
+        background: var(--surface);
+        border: 1px solid var(--border);
         border-radius: 8px;
-        color: #a3a3a3;
+        color: var(--muted);
         font-size: 0.875rem;
     }
     .logout-btn:hover {
-        border-color: #555555;
-        color: #e5e5e5;
+        border-color: var(--border-strong);
+        color: var(--text);
     }
 </style>
 {% endblock %}
