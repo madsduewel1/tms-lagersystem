@@ -103,6 +103,13 @@ def init_user_db():
         c.execute("ALTER TABLE users ADD COLUMN created_by VARCHAR(100)")
     except Exception:
         pass
+    c.execute('''CREATE TABLE IF NOT EXISTS password_reset_requests
+                 (user_id VARCHAR(100) PRIMARY KEY,
+                  status VARCHAR(20) NOT NULL DEFAULT 'new',
+                  requested_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                  handled_by VARCHAR(100),
+                  handled_at DATETIME NULL,
+                  INDEX idx_password_reset_status (status))''')
     c.execute('''CREATE TABLE IF NOT EXISTS lager
                  (id VARCHAR(100) PRIMARY KEY, name VARCHAR(255) NOT NULL, created_by VARCHAR(100),
                    access_users TEXT, system_type VARCHAR(50) DEFAULT 'personal')''')
@@ -1126,6 +1133,53 @@ def login():
 @app.route('/login', methods=['GET', 'POST'])
 def do_login():
     return login()
+
+
+@app.route('/passwort-reset', methods=['GET', 'POST'])
+def password_reset():
+    conn = get_users_conn()
+    c = conn.cursor()
+    c.execute("""SELECT DISTINCT name FROM users
+                 WHERE role = 'admin' AND name IS NOT NULL AND name != ''
+                 ORDER BY name""")
+    admins = [r[0] for r in c.fetchall()]
+
+    error = None
+    submitted = False
+    submitted_user_id = ''
+    wants_json = (request.headers.get('X-Requested-With') == 'XMLHttpRequest' or
+                  request.accept_mimetypes.best == 'application/json')
+
+    if request.method == 'POST':
+        submitted_user_id = (request.form.get('user_id') or '').strip()
+        if not submitted_user_id:
+            error = 'Bitte gib deine Benutzer-ID ein.'
+            if wants_json:
+                conn.close()
+                return jsonify(ok=False, error=error), 400
+        else:
+            c.execute("SELECT name FROM users WHERE id = %s", (submitted_user_id,))
+            row = c.fetchone()
+            if row:
+                c.execute("""INSERT INTO password_reset_requests
+                             (user_id, status, requested_at, handled_by, handled_at)
+                             VALUES (%s, 'new', NOW(), NULL, NULL)
+                             ON DUPLICATE KEY UPDATE status = 'new', requested_at = NOW(),
+                                                     handled_by = NULL, handled_at = NULL""",
+                          (submitted_user_id,))
+                conn.commit()
+                log_action('Passwort-Reset angefragt', f'Benutzer-ID: {submitted_user_id}',
+                           user_id=submitted_user_id, user_name=row[0])
+            submitted = True
+            if wants_json:
+                conn.close()
+                return jsonify(ok=True, admins=admins)
+
+    conn.close()
+    return render_template('password_reset.html', title='Passwort zurücksetzen',
+                           admins=admins, submitted=submitted, error=error,
+                           submitted_user_id=submitted_user_id)
+
 
 @app.route('/dashboard', methods=['GET', 'POST'])
 def dashboard():
@@ -5116,11 +5170,18 @@ def verwaltung():
     request_count = c.fetchone()[0]
     c.execute("SELECT COUNT(*) FROM audit_log")
     audit_count = c.fetchone()[0]
+    c.execute("""SELECT pr.user_id, COALESCE(u.name, pr.user_id), pr.requested_at
+                 FROM password_reset_requests pr
+                 LEFT JOIN users u ON u.id = pr.user_id
+                 WHERE pr.status = 'new'
+                 ORDER BY pr.requested_at DESC, pr.user_id ASC""")
+    password_reset_requests = c.fetchall()
     conn.close()
 
     return render_template('verwaltung.html', title="Lagersystem Administration",
                            user_count=user_count, group_count=group_count,
-                           request_count=request_count, audit_count=audit_count)
+                           request_count=request_count, audit_count=audit_count,
+                           password_reset_requests=password_reset_requests)
 
 
 @app.route('/verwaltung/protokoll')
@@ -5386,11 +5447,33 @@ def reset_user_password(user_id):
         c = conn.cursor()
         c.execute("UPDATE users SET password = ? WHERE id = ?",
                   (generate_password_hash(password), user_id))
+        c.execute("""UPDATE password_reset_requests
+                     SET status = 'done', handled_by = ?, handled_at = NOW()
+                     WHERE user_id = ? AND status = 'new'""",
+                  (session.get('user_id'), user_id))
         conn.commit()
         conn.close()
         log_action('Passwort zurückgesetzt', f'Benutzer {user_id}')
         flash(f'Passwort für {user_id} wurde aktualisiert.')
     return redirect(url_for('verwaltung_benutzer_detail', user_id=user_id))
+
+
+@app.route('/verwaltung/passwort-anfragen/<user_id>/erledigt', methods=['POST'])
+def complete_password_reset_request(user_id):
+    if 'user_id' not in session or not is_admin():
+        return redirect(url_for('login'))
+
+    conn = get_users_conn()
+    c = conn.cursor()
+    c.execute("""UPDATE password_reset_requests
+                 SET status = 'done', handled_by = ?, handled_at = NOW()
+                 WHERE user_id = ? AND status = 'new'""",
+              (session.get('user_id'), user_id))
+    conn.commit()
+    conn.close()
+    log_action('Passwort-Reset-Anfrage erledigt', f'Benutzer-ID: {user_id}')
+    flash('Passwort-Anfrage wurde als erledigt markiert.')
+    return redirect(url_for('verwaltung'))
 
 
 @app.route('/verwaltung/benutzer/<user_id>/rolle', methods=['POST'])
@@ -5421,6 +5504,7 @@ def delete_user(user_id):
         conn = get_users_conn()
         c = conn.cursor()
         c.execute("DELETE FROM user_group_members WHERE user_id = ?", (user_id,))
+        c.execute("DELETE FROM password_reset_requests WHERE user_id = ?", (user_id,))
         c.execute("DELETE FROM users WHERE id = ?", (user_id,))
         conn.commit()
         conn.close()

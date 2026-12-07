@@ -488,7 +488,7 @@
                         <div class="w-9 h-9 bg-gray-800 border border-gray-700 rounded-xl flex items-center justify-center">
                             <i class="fas fa-warehouse text-gold-500 text-sm"></i>
                         </div>
-                        <span class="text-lg font-semibold text-white tracking-tight">TMS Lagersystem</span>
+                        <span class="text-lg font-semibold text-white tracking-tight">TMS LAGER</span>
                     </a>
                     {% if session.user_id %}
                     <div class="flex items-center gap-5">
@@ -556,7 +556,7 @@
     </div>
 
     <!-- Main Content -->
-    <main id="main-content" class="relative z-10 w-full px-4 sm:px-6 lg:px-8 py-8">
+    <main id="main-content" class="relative z-10 w-full {% block main_class %}px-4 sm:px-6 lg:px-8 py-8{% endblock %}">
         {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
         <div class="mb-6 space-y-2 w-full">

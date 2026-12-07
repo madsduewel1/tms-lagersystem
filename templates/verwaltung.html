@@ -12,6 +12,133 @@
         <p class="text-sm text-gray-500 mt-2">Benutzer, Lager und Systemfunktionen zentral verwalten.</p>
     </div>
 
+    {% if password_reset_requests %}
+    <div id="passwordResetNotice" class="admin-notice" role="status">
+        <span class="admin-notice-icon"><i class="fas fa-key"></i></span>
+        <div class="admin-notice-main">
+            <p class="admin-notice-title">Passwort-Reset angefragt</p>
+            <p class="admin-notice-text">
+                {{ password_reset_requests|length }} Benutzer
+                {% if password_reset_requests|length == 1 %}hat{% else %}haben{% endif %}
+                ein Problem mit dem Passwort.
+            </p>
+            <ul class="admin-notice-list">
+                {% for item in password_reset_requests %}
+                <li>
+                    <div class="min-w-0">
+                        <span class="admin-notice-name">{{ item[1] }}</span>
+                        <span class="admin-notice-meta">{{ item[0] }} · {{ item[2].strftime('%d.%m.%Y %H:%M') if item[2] else '—' }}</span>
+                    </div>
+                    <div class="admin-notice-actions">
+                        <a href="{{ url_for('verwaltung_benutzer_detail', user_id=item[0]) }}" class="admin-notice-link">
+                            <i class="fas fa-user-gear"></i>Benutzer öffnen
+                        </a>
+                        <form method="POST" action="{{ url_for('complete_password_reset_request', user_id=item[0]) }}">
+                            <button type="submit" class="admin-notice-link admin-notice-link--done">
+                                <i class="fas fa-check"></i>Erledigt
+                            </button>
+                        </form>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        <button type="button" id="dismissPasswordResetNotice" class="admin-notice-close" aria-label="Mitteilung ausblenden">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+
+    <style>
+        .admin-notice {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            padding: 1rem 1.25rem;
+            border: 1px solid rgba(59, 130, 246, .35);
+            border-radius: 6px;
+            background: rgba(59, 130, 246, .08);
+        }
+        .admin-notice-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+            width: 2.25rem;
+            height: 2.25rem;
+            border: 1px solid rgba(59, 130, 246, .35);
+            border-radius: 4px;
+            background: rgba(59, 130, 246, .1);
+            color: #93c5fd;
+        }
+        .admin-notice-main { flex: 1; min-width: 0; }
+        .admin-notice-title { font-size: .9rem; font-weight: 600; color: #dbeafe; }
+        .admin-notice-text { margin-top: .2rem; font-size: .78rem; color: #a3a3a3; }
+        .admin-notice-list { display: flex; flex-direction: column; gap: .5rem; margin-top: .85rem; }
+        .admin-notice-list li {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: .6rem .7rem;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--surface);
+        }
+        .admin-notice-name { font-size: .8rem; font-weight: 600; color: #ededed; }
+        .admin-notice-meta {
+            margin-left: .5rem;
+            font-size: .7rem;
+            color: #737373;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+        .admin-notice-actions { display: flex; align-items: center; gap: .85rem; flex: 0 0 auto; }
+        .admin-notice-link {
+            display: inline-flex;
+            align-items: center;
+            gap: .35rem;
+            border: 0;
+            background: none;
+            padding: 0;
+            font-size: .72rem;
+            color: #93c5fd;
+            text-decoration: none;
+        }
+        .admin-notice-link:hover { color: #dbeafe; }
+        .admin-notice-link--done { color: #a3a3a3; }
+        .admin-notice-link--done:hover { color: #4ade80; }
+        .admin-notice-close {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+            width: 1.85rem;
+            height: 1.85rem;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            background: transparent;
+            color: #a3a3a3;
+        }
+        .admin-notice-close:hover { border-color: var(--border); background: var(--surface-2); color: #f5f5f5; }
+        @media (max-width: 640px) {
+            .admin-notice { flex-wrap: wrap; }
+            .admin-notice-list li { flex-direction: column; align-items: flex-start; }
+            .admin-notice-actions { width: 100%; }
+        }
+    </style>
+
+    <script>
+        (function () {
+            const notice = document.getElementById('passwordResetNotice');
+            const closeButton = document.getElementById('dismissPasswordResetNotice');
+            if (!notice || !closeButton) return;
+            closeButton.addEventListener('click', function () {
+                notice.style.display = 'none';
+            });
+        })();
+    </script>
+    {% endif %}
+
     <!-- Kennzahlen -->
     <div class="grid grid-cols-2 gap-4 mb-12">
         <div class="stat-card text-center">
@@ -108,4 +235,5 @@
         </div>
     </section>
 </div>
+
 {% endblock %}

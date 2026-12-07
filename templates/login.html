@@ -1,58 +1,226 @@
 {% extends "base.html" %}
 
+{% block main_class %}px-0 py-0{% endblock %}
+
 {% block content %}
-<div class="min-h-[calc(100vh-8rem)] flex items-center justify-center py-6">
-    <div class="w-full max-w-md">
-        <div class="text-center mb-8">
-            <div class="inline-flex w-14 h-14 items-center justify-center rounded-2xl bg-gray-800 border border-gray-700">
-                <i class="fas fa-warehouse text-gold-500 text-xl"></i>
-            </div>
-            <h1 class="text-2xl font-semibold text-white mt-4">TMS Lagersystem</h1>
-            <p class="text-sm text-gray-500 mt-1">Event-Technik-Lagerverwaltung</p>
-        </div>
-
-        <div class="card p-7">
-            <h2 class="text-base font-semibold text-gray-100 mb-1">Anmelden</h2>
-            <p class="text-sm text-gray-500 mb-6">Bitte mit deiner Benutzer-ID anmelden.</p>
-
-            {% if login_error %}
-            <div class="alert alert-error mb-5">
-                <i class="fas fa-circle-exclamation mt-0.5"></i>
-                <span>{{ login_error }}</span>
-            </div>
-            {% endif %}
-
-            <form method="POST" action="{{ url_for('login') }}" id="loginForm">
-                <div class="mb-4">
-                    <label class="label" for="user_id">Benutzer-ID</label>
-                    <input type="text" id="user_id" name="user_id" class="input"
-                           value="{{ login_user_id or '' }}"
-                           autocomplete="username" placeholder="z. B. TMS-Muster"
-                           data-autofocus required>
+<div class="login-page">
+    <div class="login-panel">
+        <div class="login-card">
+            <div class="login-inner">
+                <div class="login-heading">
+                    <p class="login-kicker">Zugang</p>
+                    <h2>Anmelden</h2>
+                    <p>Bitte mit deiner Benutzer-ID anmelden.</p>
                 </div>
 
-                <div class="mb-5">
-                    <label class="label" for="password">Passwort</label>
-                    <div class="relative">
-                        <input type="password" id="password" name="password" class="input pr-11"
-                               autocomplete="current-password" placeholder="Passwort" required>
-                        <button type="button" id="togglePassword"
-                                class="absolute inset-y-0 right-0 px-3 text-gray-500 hover:text-gray-300"
-                                aria-label="Passwort anzeigen" tabindex="-1">
-                            <i class="fas fa-eye text-sm"></i>
-                        </button>
+                {% if login_error %}
+                <div class="login-error">
+                    <i class="fas fa-circle-exclamation mt-0.5"></i>
+                    <span>{{ login_error }}</span>
+                </div>
+                {% endif %}
+
+                <form method="POST" action="{{ url_for('login') }}" id="loginForm" class="login-form">
+                    <div class="login-field">
+                        <label class="login-label" for="user_id">Benutzer-ID</label>
+                        <div class="login-input-wrap">
+                            <i class="fas fa-id-badge login-input-icon"></i>
+                            <input type="text" id="user_id" name="user_id" class="login-input"
+                                   value="{{ login_user_id or '' }}"
+                                   autocomplete="username" placeholder="z. B. TMS-Muster"
+                                   data-autofocus required>
+                        </div>
                     </div>
-                </div>
 
-                <button type="submit" class="btn btn-primary w-full">
-                    <i class="fas fa-right-to-bracket"></i>Anmelden
-                </button>
-            </form>
+                    <div class="login-field">
+                        <label class="login-label" for="password">Passwort</label>
+                        <div class="login-input-wrap">
+                            <i class="fas fa-lock login-input-icon"></i>
+                            <input type="password" id="password" name="password" class="login-input login-input--password"
+                                   autocomplete="current-password" placeholder="Passwort" required>
+                            <button type="button" id="togglePassword" class="login-eye"
+                                    aria-label="Passwort anzeigen" tabindex="-1">
+                                <i class="fas fa-eye text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="login-submit">
+                        <span>Anmelden</span>
+                        <i class="fas fa-arrow-right"></i>
+                    </button>
+                </form>
+
+                <a href="{{ url_for('password_reset') }}" class="login-reset">
+                    <i class="fas fa-key"></i>
+                    <span>Passwort vergessen?</span>
+                </a>
+                <p class="login-footnote">Eine Passwort-Anfrage wird von einem Administrator bearbeitet.</p>
+            </div>
         </div>
-
-        <p class="text-center text-xs text-gray-600 mt-6">&copy; {{ current_year }} TMS Lagersystem</p>
     </div>
 </div>
+
+<style>
+    .login-page {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: calc(100vh - 4rem);
+    }
+
+    .login-panel {
+        width: 100%;
+        min-height: calc(100vh - 4rem);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: clamp(2rem, 5vw, 4rem) clamp(1.5rem, 6vw, 5rem);
+        background-color: var(--surface);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cpath d='M0 0h72v72H0z' fill='none'/%3E%3Cpath d='M0 0h72v72H0z' fill='none' stroke='%23242424' stroke-width='1'/%3E%3C/svg%3E");
+    }
+
+    .login-card {
+        width: 100%;
+        max-width: 30rem;
+        padding: clamp(1.5rem, 4vw, 2.5rem);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        box-shadow: 0 18px 48px rgba(0, 0, 0, .35);
+    }
+
+    .login-inner { width: 100%; }
+
+    .login-heading {
+        margin-bottom: 2rem;
+        text-align: center;
+    }
+    .login-kicker {
+        margin-bottom: .35rem;
+        font-size: .65rem;
+        letter-spacing: .16em;
+        text-transform: uppercase;
+        color: #737373;
+    }
+    .login-heading h2 {
+        font-size: 1.75rem;
+        font-weight: 600;
+        letter-spacing: -.02em;
+        color: #f5f5f5;
+    }
+    .login-heading p:last-child { margin-top: .4rem; font-size: .85rem; color: #a3a3a3; }
+
+    .login-error {
+        display: flex;
+        align-items: flex-start;
+        gap: .6rem;
+        margin-bottom: 1.5rem;
+        padding: .75rem .9rem;
+        border: 1px solid rgba(239, 68, 68, .4);
+        border-radius: 4px;
+        background: rgba(239, 68, 68, .08);
+        color: #fecaca;
+        font-size: .8rem;
+    }
+
+    .login-form { display: flex; flex-direction: column; gap: 1.25rem; }
+    .login-label {
+        display: block;
+        margin-bottom: .4rem;
+        font-size: .75rem;
+        font-weight: 500;
+        color: #a3a3a3;
+    }
+    .login-input-wrap { position: relative; }
+    .login-input-icon {
+        position: absolute;
+        top: 50%;
+        left: .85rem;
+        transform: translateY(-50%);
+        color: #525252;
+        font-size: .8rem;
+        pointer-events: none;
+    }
+    .login-input {
+        width: 100%;
+        padding: .75rem 2.5rem .75rem 2.35rem;
+        border: 1px solid #2a2a2a;
+        border-radius: 4px;
+        background: #0d0d0d;
+        color: #ededed;
+        font-size: .875rem;
+        outline: none;
+        transition: border-color .15s ease, background-color .15s ease;
+    }
+    .login-input::placeholder { color: #525252; }
+    .login-input:focus { border-color: #3b82f6; background: #101010; }
+    .login-input--password { padding-right: 2.75rem; }
+    .login-eye {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.65rem;
+        border: 0;
+        background: transparent;
+        color: #737373;
+    }
+    .login-eye:hover { color: #d4d4d4; }
+
+    .login-submit {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: .6rem;
+        width: 100%;
+        padding: .8rem 1rem;
+        border: 1px solid #2563eb;
+        border-radius: 4px;
+        background: #2563eb;
+        color: #fff;
+        font-size: .875rem;
+        font-weight: 600;
+        transition: background-color .15s ease, border-color .15s ease;
+    }
+    .login-submit:hover { background: #1d4ed8; border-color: #1d4ed8; }
+    .login-submit:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+
+    .login-reset {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: .55rem;
+        width: 100%;
+        margin-top: .75rem;
+        padding: .72rem 1rem;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        background: var(--surface-2);
+        color: #a3a3a3;
+        font-size: .82rem;
+        font-weight: 500;
+        text-decoration: none;
+        transition: border-color .15s ease, color .15s ease;
+    }
+    .login-reset:hover { border-color: var(--border-strong); color: #ededed; }
+    .login-reset:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+
+    .login-footnote {
+        margin-top: 1rem;
+        text-align: center;
+        font-size: .72rem;
+        color: #525252;
+    }
+
+    @media (max-width: 640px) {
+        .login-panel { padding: 2rem 1.25rem; }
+        .login-card { padding: 1.5rem; }
+    }
+</style>
 
 <script>
     (function () {

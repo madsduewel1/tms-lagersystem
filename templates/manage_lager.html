@@ -12,30 +12,65 @@
         </a>
     </div>
 
-    <div class="space-y-3">
-        {% for lager in lagers %}
-        {% set system_label = 'Personal' if lager[4] == 'personal' else 'Institutionell' %}
-        <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl flex flex-wrap gap-4 justify-between items-center">
-            <div class="min-w-0">
-                <h3 class="font-medium">{{ lager[1] }}</h3>
-                <p class="text-gray-500 text-sm">ID: {{ lager[0] }} | System: {{ system_label }}</p>
-                <p class="text-gray-600 text-xs mt-1">Freigegeben für: {{ lager[3] or '—' }}</p>
-            </div>
-            <div class="flex items-center gap-3">
-                <a href="{{ base_path }}/edit_lager/{{ lager[0] }}" class="text-gray-300 hover:text-white" title="Bearbeiten">
-                    <i class="fas fa-edit"></i>
-                </a>
-                <a href="{{ base_path }}/delete_lager/{{ lager[0] }}" class="text-gray-500 hover:text-red-400"
-                   onclick="return confirm('Lager löschen?')" title="Löschen">
-                    <i class="fas fa-trash"></i>
-                </a>
-            </div>
+    <div class="card overflow-hidden">
+        <div class="card-header">
+            <span>Lagerliste</span>
+            <span class="text-xs font-normal text-gray-500">{{ lagers|length }} Einträge</span>
         </div>
-        {% else %}
-        <div class="bg-gray-900 border border-gray-800 p-8 rounded-xl text-center text-gray-500">
-            Noch keine Lager vorhanden.
+        <div class="overflow-x-auto">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Lager</th>
+                        <th>ID</th>
+                        <th>System</th>
+                        <th>Freigegeben für</th>
+                        <th class="text-right">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for lager in lagers %}
+                    {% set system_label = 'Personal' if lager[4] == 'personal' else 'Institutionell' %}
+                    <tr>
+                        <td>
+                            <a href="{{ base_path }}/lager/{{ lager[0] }}"
+                               class="font-medium text-gray-100 hover:text-white">
+                                <i class="fas fa-warehouse text-amber-400 mr-2"></i>{{ lager[1] }}
+                            </a>
+                        </td>
+                        <td class="font-mono text-xs text-gray-400 whitespace-nowrap">{{ lager[0] }}</td>
+                        <td>
+                            <span class="badge {% if lager[4] == 'institutional' %}badge-info{% endif %}">{{ system_label }}</span>
+                        </td>
+                        <td class="text-xs text-gray-400">
+                            <span class="block max-w-md truncate" title="{{ lager[3] }}">{{ lager[3] }}</span>
+                        </td>
+                        <td>
+                            <div class="flex items-center justify-end gap-2">
+                                <a href="{{ base_path }}/lager/{{ lager[0] }}" class="btn btn-secondary btn-sm">
+                                    <i class="fas fa-eye"></i>Ansehen
+                                </a>
+                                <a href="{{ base_path }}/edit_lager/{{ lager[0] }}" class="btn btn-secondary btn-sm">
+                                    <i class="fas fa-pen"></i>Bearbeiten
+                                </a>
+                                <a href="{{ base_path }}/delete_lager/{{ lager[0] }}"
+                                   class="btn btn-ghost btn-sm hover:!text-red-400"
+                                   onclick="return confirm('Lager löschen?')" title="Löschen">
+                                    <i class="fas fa-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center text-sm text-gray-500 py-8">
+                            Noch keine Lager vorhanden.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
-        {% endfor %}
     </div>
 
     <a href="{{ base_path }}/dashboard" class="inline-block mt-6 text-sm text-gray-400 hover:text-white">

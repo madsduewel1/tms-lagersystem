@@ -14,6 +14,43 @@
         </h1>
     </div>
 
+    <!-- Lager Section -->
+    <div class="w-full mb-10">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="section-label">Meine Lager</h3>
+            {% if lagers %}
+            <span class="font-mono text-[10px] tracking-widest text-gray-600">{{ lagers|length }} LAGER</span>
+            {% endif %}
+        </div>
+
+        {% if lagers %}
+        <div class="grid grid-cols-1 gap-4">
+            {% for lager in lagers %}
+            <a href="{{ base_path }}/lager/{{ lager[0] }}" class="lager-card">
+                <div class="lager-icon">
+                    <i class="fas fa-warehouse text-lg text-amber-400"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h4 class="font-medium text-lg truncate text-gray-100">{{ lager[1] }}</h4>
+                    <p class="text-xs text-gray-500 mt-1">ID: {{ lager[0] }} · {{ 'Institutionell' if lager[2] == 'institutional' else 'Persönlich' }}</p>
+                </div>
+                <i class="fas fa-arrow-right module-arrow"></i>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fas fa-warehouse text-4xl text-gray-700"></i>
+            <p class="text-gray-400 text-sm mt-4">Noch keine Lager vorhanden</p>
+            {% if session.role == 'admin' %}
+            <p class="text-gray-600 text-xs mt-1">Lager können unter „Lager verwalten“ angelegt werden.</p>
+            {% else %}
+            <p class="text-gray-600 text-xs mt-1">Ein Administrator muss dir ein Lager freigeben.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
     <!-- Module -->
     <div class="mb-10">
         <div class="flex items-center justify-between mb-3">
@@ -152,38 +189,6 @@
         </div>
     </div>
     {% endif %}
-
-    <!-- Lager Section -->
-    <div class="w-full">
-        <h3 class="text-sm font-medium text-gray-400 uppercase tracking-widest mb-4">Meine Lager</h3>
-
-        {% if lagers %}
-        <div class="grid grid-cols-1 gap-4">
-            {% for lager in lagers %}
-            <a href="{{ base_path }}/lager/{{ lager[0] }}" class="lager-card">
-                <div class="lager-icon">
-                    <i class="fas fa-warehouse text-lg text-amber-400"></i>
-                </div>
-                <div class="min-w-0 flex-1">
-                    <h4 class="font-medium text-lg truncate text-gray-100">{{ lager[1] }}</h4>
-                    <p class="text-xs text-gray-500 mt-1">ID: {{ lager[0] }} · {{ 'Institutionell' if lager[2] == 'institutional' else 'Persönlich' }}</p>
-                </div>
-                <i class="fas fa-arrow-right module-arrow"></i>
-            </a>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty-state">
-            <i class="fas fa-warehouse text-4xl text-gray-700"></i>
-            <p class="text-gray-400 text-sm mt-4">Noch keine Lager vorhanden</p>
-            {% if session.role == 'admin' %}
-            <p class="text-gray-600 text-xs mt-1">Lager können unter „Lager verwalten“ angelegt werden.</p>
-            {% else %}
-            <p class="text-gray-600 text-xs mt-1">Ein Administrator muss dir ein Lager freigeben.</p>
-            {% endif %}
-        </div>
-        {% endif %}
-    </div>
 
     <!-- Konto -->
     <div class="mt-12 flex flex-wrap gap-3">
